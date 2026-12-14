@@ -51,6 +51,11 @@ Weitere Stopps der Schweden-Route folgen.
 4. Touch-Swipe auf dem Handy (aktuell Buttons + Pfeiltasten).
 5. Optional: Hyrenbostad, Booking.com (Browser-basiert), Benachrichtigung bei neuen Treffern.
 
+## Deployment
+Jeder Push auf `main` baut per GitHub Actions (`.github/workflows/docker.yml`) das Image
+`ghcr.io/jewiwa/fefinder:latest`. Unraid nutzt dieses Image (Docker-Tab → Update).
+Kein Build auf dem Server noetig.
+
 ## Entwicklung
     pip install -r requirements.txt
     DATA_DIR=./data ENABLE_DEMO=1 uvicorn app.main:app --reload --port 8080
