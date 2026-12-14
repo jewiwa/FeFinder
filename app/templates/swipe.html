@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block c %}
+{% if not legs %}<p>Noch keine Etappe angelegt. <a href="/legs">Jetzt anlegen</a></p>{% else %}
+<div class="tabs">{% for l in legs %}<a href="/?leg={{l.id}}" class="{{'on' if l.id==cur}}">{{l.name}}</a>{% endfor %}</div>
+{% if item %}
+<div class="card">{% if item.image %}<img src="{{item.image}}" alt="">{% endif %}
+<div class="b"><b>{{item.title}}</b>
+<div class="mut">{{item.source}} · {{item.bedrooms or '?'}} Schlafzimmer · ★ {{item.rating or '–'}}</div>
+<p><b>{{'%.0f'|format(item.price_total) if item.price_total else '–'}} €</b> gesamt</p>
+<p class="mut">{{item.description or ''}}</p>
+<a href="{{item.url}}" target="_blank" rel="noopener">Beim Anbieter ansehen</a></div></div>
+<div class="row">
+<form id="no" method="post" action="/swipe/{{item.id}}"><input type="hidden" name="verdict" value="rejected"><button class="n">✕ Nein</button></form>
+<form id="yes" method="post" action="/swipe/{{item.id}}"><input type="hidden" name="verdict" value="liked"><button class="y">♥ Gefällt</button></form>
+</div><p class="mut">Noch {{left}} offen · Pfeiltasten ← →</p>
+{% else %}<p>Nichts Neues für diese Etappe. Die nächste Suche läuft automatisch.</p>{% endif %}
+{% endif %}{% endblock %}

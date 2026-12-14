@@ -1,0 +1,79 @@
+import os, sqlite3, json
+from contextlib import contextmanager
+
+DATA_DIR = os.environ.get("DATA_DIR", "./data")
+os.makedirs(DATA_DIR, exist_ok=True)
+DB_PATH = os.path.join(DATA_DIR, "finder.db")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS legs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  location TEXT NOT NULL,
+  checkin TEXT NOT NULL,
+  checkout TEXT NOT NULL,
+  guests INTEGER DEFAULT 5,
+  min_bedrooms INTEGER DEFAULT 2,
+  max_price_per_night REAL,
+  active INTEGER DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS listings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  leg_id INTEGER NOT NULL REFERENCES legs(id) ON DELETE CASCADE,
+  source TEXT NOT NULL,
+  external_id TEXT NOT NULL,
+  title TEXT, url TEXT, image TEXT,
+  price_total REAL, currency TEXT DEFAULT 'EUR',
+  rating REAL, bedrooms INTEGER, description TEXT,
+  first_seen TEXT DEFAULT CURRENT_TIMESTAMP,
+  last_seen TEXT DEFAULT CURRENT_TIMESTAMP,
+  status TEXT DEFAULT 'new',   -- new | liked | rejected
+  UNIQUE(leg_id, source, external_id)
+);
+CREATE TABLE IF NOT EXISTS runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  started TEXT DEFAULT CURRENT_TIMESTAMP,
+  source TEXT, leg_id INTEGER, found INTEGER, new INTEGER, error TEXT
+);
+"""
+
+@contextmanager
+def conn():
+    c = sqlite3.connect(DB_PATH)
+    c.row_factory = sqlite3.Row
+    c.execute("PRAGMA foreign_keys=ON")
+    try:
+        yield c
+        c.commit()
+    finally:
+        c.close()
+
+SEED_LEGS = [
+    # Erste Etappe: ganz Dalarna, erste Augustwoche 2027 (Platzhalter, in der Oberfläche änderbar)
+    dict(name="Stopp 1 Dalarna", location="Dalarna, Schweden", checkin="2027-08-01",
+         checkout="2027-08-08", guests=5, min_bedrooms=2, max_price_per_night=180),
+]
+
+def init():
+    with conn() as c:
+        c.executescript(SCHEMA)
+        if c.execute("SELECT COUNT(*) FROM legs").fetchone()[0] == 0:
+            for l in SEED_LEGS:
+                c.execute("""INSERT INTO legs(name,location,checkin,checkout,guests,min_bedrooms,max_price_per_night)
+                             VALUES(:name,:location,:checkin,:checkout,:guests,:min_bedrooms,:max_price_per_night)""", l)
+
+def upsert_listing(c, leg_id, l):
+    """Insert new listing; for known ones only refresh price/last_seen. Never touches status,
+    so rejected listings stay rejected."""
+    row = c.execute("SELECT id FROM listings WHERE leg_id=? AND source=? AND external_id=?",
+                    (leg_id, l["source"], l["external_id"])).fetchone()
+    if row:
+        c.execute("UPDATE listings SET last_seen=CURRENT_TIMESTAMP, price_total=? WHERE id=?",
+                  (l.get("price_total"), row["id"]))
+        return False
+    c.execute("""INSERT INTO listings(leg_id,source,external_id,title,url,image,price_total,currency,
+                 rating,bedrooms,description) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+              (leg_id, l["source"], l["external_id"], l.get("title"), l.get("url"), l.get("image"),
+               l.get("price_total"), l.get("currency", "EUR"), l.get("rating"), l.get("bedrooms"),
+               l.get("description")))
+    return True

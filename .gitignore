@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+data/
+diagnose_out/
+diagnose_out.zip
+.env

@@ -1,0 +1,11 @@
+services:
+  ferienhaus-finder:
+    build: .
+    container_name: ferienhaus-finder
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+    environment:
+      - SCAN_INTERVAL_HOURS=84   # ca. alle 3,5 Tage
+    restart: unless-stopped
