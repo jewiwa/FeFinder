@@ -1,19 +1,44 @@
 import os
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from fastapi import FastAPI, Request, Form
 from fastapi.responses import RedirectResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from apscheduler.schedulers.background import BackgroundScheduler
 from . import db, runner
+from .scrapers.stugknuten import StugknutenScraper
 
 HOURS = int(os.environ.get("SCAN_INTERVAL_HOURS", "84"))
 templates = Jinja2Templates(directory=os.path.join(os.path.dirname(__file__), "templates"))
 sched = BackgroundScheduler()
 
+def price_text(item):
+    """Airbnb: Gesamtpreis in EUR. Stugknuten: Mindestpreis pro Woche in SEK, grob umgerechnet."""
+    p = item["price_total"]
+    if not p:
+        return "Preis unbekannt"
+    num = lambda x: f"{x:,.0f}".replace(",", ".")
+    if item["currency"] == "SEK":
+        return f"ab ca. {num(p / StugknutenScraper.SEK_PER_EUR)} €/Woche ({num(p)} SEK)"
+    return f"{num(p)} € gesamt"
+
+templates.env.filters["price"] = price_text
+
+def next_scan():
+    """Naechster Lauf = letzter Lauf + Intervall. Steht in der DB und uebersteht so Neustarts und
+    Updates. Noch nie gelaufen oder ueberfaellig: kurz nach dem Start."""
+    with db.conn() as c:
+        last = c.execute("SELECT MAX(started) FROM runs").fetchone()[0]
+    soon = datetime.now(timezone.utc) + timedelta(seconds=10)
+    if not last:
+        return soon
+    return max(soon, datetime.fromisoformat(last).replace(tzinfo=timezone.utc) + timedelta(hours=HOURS))
+
 @asynccontextmanager
 async def lifespan(app):
     db.init()
-    sched.add_job(runner.run_all, "interval", hours=HOURS, id="scan", replace_existing=True)
+    sched.add_job(runner.run_all, "interval", hours=HOURS, id="scan", replace_existing=True,
+                  next_run_time=next_scan(), misfire_grace_time=None)
     sched.start()
     yield
     sched.shutdown(wait=False)
@@ -51,7 +76,8 @@ def legs_page(request: Request):
     with db.conn() as c:
         legs = [dict(r) for r in c.execute("SELECT * FROM legs ORDER BY checkin")]
         runs = [dict(r) for r in c.execute("SELECT * FROM runs ORDER BY id DESC LIMIT 15")]
-    return templates.TemplateResponse(request, "legs.html", dict(legs=legs, runs=runs))
+    return templates.TemplateResponse(request, "legs.html", dict(
+        legs=legs, runs=runs, scan=runner.status, hours=HOURS, next_run=sched.get_job("scan").next_run_time))
 
 @app.post("/legs")
 def add_leg(name: str = Form(...), location: str = Form(...), checkin: str = Form(...), checkout: str = Form(...),
@@ -59,6 +85,20 @@ def add_leg(name: str = Form(...), location: str = Form(...), checkin: str = For
     with db.conn() as c:
         c.execute("INSERT INTO legs(name,location,checkin,checkout,guests,min_bedrooms,max_price_per_night) VALUES(?,?,?,?,?,?,?)",
                   (name, location, checkin, checkout, guests, min_bedrooms, max_price_per_night))
+    return RedirectResponse("/legs", 303)
+
+@app.post("/legs/{lid}")
+def edit_leg(lid: int, name: str = Form(...), location: str = Form(...), checkin: str = Form(...), checkout: str = Form(...),
+             guests: int = Form(5), min_bedrooms: int = Form(2), max_price_per_night: float | None = Form(None)):
+    """Aendern sich Suchkriterien, fliegen noch unbewertete Treffer raus (Preise/Links passen nicht mehr)
+    und kommen mit der naechsten Suche neu. Favoriten und Abgelehnte bleiben immer erhalten."""
+    crit = (location, checkin, checkout, guests, min_bedrooms, max_price_per_night)
+    with db.conn() as c:
+        old = c.execute("SELECT location,checkin,checkout,guests,min_bedrooms,max_price_per_night FROM legs WHERE id=?", (lid,)).fetchone()
+        if old and tuple(old) != crit:
+            c.execute("DELETE FROM listings WHERE leg_id=? AND status='new'", (lid,))
+        c.execute("UPDATE legs SET name=?,location=?,checkin=?,checkout=?,guests=?,min_bedrooms=?,max_price_per_night=? WHERE id=?",
+                  (name, *crit, lid))
     return RedirectResponse("/legs", 303)
 
 @app.post("/legs/{lid}/delete")
@@ -69,5 +109,7 @@ def del_leg(lid: int):
 
 @app.post("/scan")
 def scan_now():
-    sched.add_job(runner.run_all, id="manual", replace_existing=True)
+    if not runner.status["running"]:
+        runner.status.update(running=True, step="startet")   # sofort sichtbar nach dem Redirect
+        sched.add_job(runner.run_all, id="manual", replace_existing=True, misfire_grace_time=None)
     return RedirectResponse("/legs", 303)

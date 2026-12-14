@@ -63,13 +63,13 @@ def init():
                              VALUES(:name,:location,:checkin,:checkout,:guests,:min_bedrooms,:max_price_per_night)""", l)
 
 def upsert_listing(c, leg_id, l):
-    """Insert new listing; for known ones only refresh price/last_seen. Never touches status,
+    """Insert new listing; for known ones only refresh price/url/description/last_seen. Never touches status,
     so rejected listings stay rejected."""
     row = c.execute("SELECT id FROM listings WHERE leg_id=? AND source=? AND external_id=?",
                     (leg_id, l["source"], l["external_id"])).fetchone()
     if row:
-        c.execute("UPDATE listings SET last_seen=CURRENT_TIMESTAMP, price_total=? WHERE id=?",
-                  (l.get("price_total"), row["id"]))
+        c.execute("UPDATE listings SET last_seen=CURRENT_TIMESTAMP, price_total=?, url=?, description=? WHERE id=?",
+                  (l.get("price_total"), l.get("url"), l.get("description"), row["id"]))
         return False
     c.execute("""INSERT INTO listings(leg_id,source,external_id,title,url,image,price_total,currency,
                  rating,bedrooms,description) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",

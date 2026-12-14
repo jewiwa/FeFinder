@@ -7,6 +7,11 @@ from . import http
 def _nights(leg):
     return max((date.fromisoformat(leg["checkout"]) - date.fromisoformat(leg["checkin"])).days, 1)
 
+def _slug(location):
+    """'Dalarna, Schweden' -> 'Dalarna--Schweden'. Nur diese Schreibweise loest Airbnb richtig auf;
+    mit Komma und Leerzeichen landet die Suche in einer ganz anderen Gegend."""
+    return "--".join("-".join(p.split()) for p in location.split(",") if p.strip())
+
 def _money(s):
     """'1.037,89 €' -> 1037.89"""
     if not s:
@@ -107,9 +112,9 @@ class AirbnbScraper(Scraper):
     MAX_PAGES = 3
 
     def search(self, leg):
-        base = f"https://www.airbnb.de/s/{quote(leg['location'])}/homes"
+        base = f"https://www.airbnb.de/s/{quote(_slug(leg['location']))}/homes"
         params = dict(checkin=leg["checkin"], checkout=leg["checkout"], adults=leg["guests"],
-                      min_bedrooms=leg.get("min_bedrooms") or 0, price_max=int((leg.get("max_price_per_night") or 0) * _nights(leg)) or "")
+                      min_bedrooms=leg.get("min_bedrooms") or 0, price_max=int(leg.get("max_price_per_night") or 0) or "")   # price_max gilt pro Nacht
         params = {k: v for k, v in params.items() if v != ""}
         items, cursors = [], []
         for page in range(self.MAX_PAGES):
@@ -120,4 +125,7 @@ class AirbnbScraper(Scraper):
             items += got
             if not got or page + 1 >= len(cursors):
                 break
-        return [{k: v for k, v in l.items() if not k.startswith("_")} for l in items if passes(l, leg)]
+        ok = [l for l in items if passes(l, leg)]
+        if items and not ok:
+            raise RuntimeError(f"Airbnb: {len(items)} Treffer, aber keiner passt zu Region, Preis und Schlafzimmern")
+        return [{k: v for k, v in l.items() if not k.startswith("_")} for l in ok]

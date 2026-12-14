@@ -13,7 +13,8 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   - `http.py` gemeinsamer Abruf mit Browser-User-Agent und 2 s Pause pro Request
   - `airbnb.py`, `stugknuten.py`, `demo.py` (Testdaten, nur mit `ENABLE_DEMO=1`)
 - `diagnose.py` – Standalone-Skript (nur stdlib), speichert Roh-Antworten der Portale
-- Scheduler: APScheduler im Prozess, Intervall `SCAN_INTERVAL_HOURS` (Standard 84)
+- Scheduler: APScheduler im Prozess, Intervall `SCAN_INTERVAL_HOURS` (Standard 84),
+  gerechnet ab dem letzten Lauf in `runs` (uebersteht Neustarts); manuell ueber "Jetzt suchen"
 
 ## Wichtige Regel
 `db.upsert_listing` aendert bei bekannten Listings nie `status` – so bleiben abgelehnte
@@ -25,7 +26,8 @@ erste Augustwoche), 5 Personen, min. 2 Schlafzimmer, max. 180 EUR/Nacht.
 Weitere Stopps der Schweden-Route folgen.
 
 ## Erkenntnisse aus der Diagnose (Dez 2026, Abruf ohne Login)
-- **Airbnb** (`airbnb.de/s/<Ort>/homes?checkin=&checkout=&adults=`): Status 200, Daten im
+- **Airbnb** (`airbnb.de/s/<Ort>/homes?checkin=&checkout=&adults=`): Ort als `Dalarna--Schweden`
+  schreiben (mit Komma/Leerzeichen landet die Suche an der Westkueste), `price_max` gilt pro Nacht. Status 200, Daten im
   `<script id="data-deferred-state-0">` JSON → `searchResults`. ID = base64 von
   `demandStayListing.id` ("DemandStayListing:<id>"). Gesamtpreis in
   `structuredDisplayPrice.primaryLine.price` bzw. `discountedPrice`, Schlafzimmer in

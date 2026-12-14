@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% block c %}<h2>Favoriten</h2>
 {% for r in rows %}<div class="card" style="margin-bottom:12px"><div class="b"><b>{{r.title}}</b>
-<div class="mut">{{r.leg_name}} · {{r.source}} · {{'%.0f'|format(r.price_total or 0)}} €</div>
+<div class="mut">{{r.leg_name}} · {{r.source}} · {{r|price}}</div>
 <a href="{{r.url}}" target="_blank" rel="noopener">Öffnen</a></div></div>{% else %}<p>Noch keine Favoriten.</p>{% endfor %}
 {% endblock %}
