@@ -54,9 +54,23 @@ Weitere Stopps der Schweden-Route folgen.
   beds, extra_beds, area, rent_out_type, amenities (Schluessel), price_low/high_week und `calendar`
   ([{date, state}], Dez 2026 nur bis ~Ende Juni 2027 gefuellt; states 1/2/5, Bedeutung noch unklar).
   Auch die Listen-Ergebnisse enthalten ein `calendar`-Feld. Bilder per `?w=1200&h=900&fit=max` verkleinern.
-- **Booking.com**: Status 202 mit Bot-Challenge → derzeit nicht nutzbar ohne echten Browser.
-- **Hyrenbostad.se**: Liste per JavaScript nachgeladen; bietet `/.well-known/openapi.json`
-  und `/.well-known/search?q=` – noch nicht untersucht.
+- **Booking.com**: Status 202 mit Bot-Challenge (AWS WAF) → nicht nutzbar ohne echten Browser.
+- **Hyrenbostad.se**: OpenAPI unter `/.well-known/openapi.json` (API `https://www.hyrenbostad.se/api/v1`),
+  aber nur Langzeitmiete von Wohnungen (Miete, Mietdauer) → fuer Ferienhaeuser ungeeignet.
+
+## Portal-Recherche (Dez 2026, Abruf aus Rechenzentrum, ohne Browser)
+- **Holidu** (`holidu.de/s/Dalarna--Mittelschweden--Schweden?checkin=&checkout=&adults=`): Status 200,
+  `<script type="application/json" data-key="initial-state"><!--{json}-->` → `zustand.offersV2.offers`
+  (dict id → Angebot, ~19/Seite, `totalNumberOfOffers` ~328, `&page=2` liefert weitere). Felder: provider.id
+  (VRBO, NOVASOL, LANDFOLK, AVANTIO_*, …), price.total/daily (EUR, fuer die Daten), usps (USP_PEOPLE,
+  USP_BED_ROOM …), details.name, location.lat/lng, photos (12, Groessen t/m/l/hr), rating, internalLink
+  `/d/<id>`. Metasuche → deckt Novasol und FeWo-direkt/VRBO mit ab. Bester naechster Kandidat.
+- **Novasol** direkt: Regionsseiten liefern 404 bzw. laden Treffer per JS; ueber Holidu abgedeckt.
+- **Interhome/Interchalet** (gleiche Gruppe), **HomeToGo**: Cloudflare "Just a moment" (403).
+- **VRBO**: 429. **Traum-Ferienwohnungen** (`__NEXT_DATA__`): Landingpage hat nur 8 Empfehlungen,
+  Trefferliste wird per JS geladen. **Stugsommar/DanCenter**: Trefferliste per JS, Dalarna kaum vertreten.
+- **Trivago**: Hotel-Metasuche mit numerischen Orts-IDs; Ferienhaeuser kommen von Booking/HomeToGo → nicht noetig.
+- `diagnose.py` enthaelt diese Ziele, um vom Heimanschluss (Wohn-IP) gegenzupruefen.
 
 ## Offene Punkte
 1. Stugknuten: Verfuegbarkeit fuer den Etappenzeitraum pruefen (`calendar` im Detail-JSON,
@@ -64,7 +78,8 @@ Weitere Stopps der Schweden-Route folgen.
 2. Erster echter Lauf auf Unraid, Fehler unter `/legs` ("Letzte Suchlaeufe") auswerten.
 3. Weitere Etappen/Route eintragen; Regionsfilter verallgemeinern (nicht nur Dalarna).
 4. Touch-Swipe auf dem Handy (aktuell Buttons + Pfeiltasten).
-5. Optional: Hyrenbostad, Booking.com (Browser-basiert), Benachrichtigung bei neuen Treffern.
+5. Holidu-Scraper bauen (deckt Novasol/VRBO/Landfolk mit ab).
+6. Optional: Booking.com/Interhome per Headless-Browser (Playwright), Benachrichtigung bei neuen Treffern.
 
 ## Deployment
 Jeder Push auf `main` baut per GitHub Actions (`.github/workflows/docker.yml`) das Image
