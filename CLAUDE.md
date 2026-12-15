@@ -127,7 +127,8 @@ Weitere Stopps der Schweden-Route folgen.
   (gekuerzt; voll im HTML). Belegung: `POST /verwalten/widgets/widget6/data.php` (id=<id>, lang=1) → JS
   `days<id>['2027/8/29'] = {an: {dtan, dtab} …}` = gebuchte Zeitraeume, gefuellt bis ~Sept 2027.
   **robots.txt** (`User-agent: *`) verbietet `/ferienwohnung-ferienhaus-urlaub/*?*` (Suche mit Daten) und
-  `/verwalten/*` (Kalender); erlaubt sind Liste ohne Parameter und Detailseiten. Noch nicht umgesetzt.
+  `/verwalten/*` (Kalender); erlaubt sind Liste ohne Parameter und Detailseiten.
+  **Entscheidung Dez 2026: nicht umsetzen** (Angebot zu klein/uninteressant).
 - `diagnose.py` enthaelt diese Ziele, um vom Heimanschluss (Wohn-IP) gegenzupruefen.
 
 ## Offene Punkte
