@@ -112,6 +112,23 @@ Weitere Stopps der Schweden-Route folgen.
 - **VRBO**: 429. **Traum-Ferienwohnungen** (`__NEXT_DATA__`): Landingpage hat nur 8 Empfehlungen,
   Trefferliste wird per JS geladen. **Stugsommar/DanCenter**: Trefferliste per JS, Dalarna kaum vertreten.
 - **Trivago**: Hotel-Metasuche mit numerischen Orts-IDs; Ferienhaeuser kommen von Booking/HomeToGo → nicht noetig.
+- **FeWo-direkt** (`fewo-direkt.de`, VRBO-Gruppe): 429 mit Captcha-Seite "Bot oder Mensch?" → nicht nutzbar;
+  VRBO-Angebote kommen ueber Holidu.
+- **Ferienhausmiete.de** (vor allem Privatvermieter, keine Servicegebuehr): kein Bot-Schutz, alles serverseitiges HTML.
+  Dalarna nur 31 Angebote (Holidu ~328). Regions-ID: Schweden `r34`, Dalarna `r5909`.
+  Trefferliste `/ferienwohnung-ferienhaus-urlaub/dalarna/liste/r5909` (25/Seite, Seite 2 = `…/r5909-1`,
+  Gesamtzahl in `#pagination[data-total-items]`). Karte `div.object-block#object_box<id>`, `data-url` → `/<id>.htm`:
+  Ort, Titel, "6 Gaeste", m², "2 Schlafzimmer (+1)", "ab 100 € pro Nacht" (teils "Preis auf Anfrage"), ~15 Bilder
+  (`data-original`, static.ferienhausmiete.de, Groessen small/bilder_gross/bilder_original).
+  Mit `?an=01.08.2027&ab=08.08.2027&adults=5&kid=0` (an = Anreise, TT.MM.JJJJ; `sz` = Schlafzimmer) nur freie
+  Haeuser (Aug 2027: 8) mit Gesamtpreis "640 € 5 Gaeste / 7 Naechte", teils in SEK.
+  Detailseite `/<id>.htm`: JSON-LD `VacationRental` → geo (lat/lon), bed[], occupancy, numberOfBedrooms,
+  floorSize, amenityFeature (wifi, fireplace, privateBeachAccess …), image[] (bilder_original), description
+  (gekuerzt; voll im HTML). Belegung: `POST /verwalten/widgets/widget6/data.php` (id=<id>, lang=1) → JS
+  `days<id>['2027/8/29'] = {an: {dtan, dtab} …}` = gebuchte Zeitraeume, gefuellt bis ~Sept 2027.
+  **robots.txt** (`User-agent: *`) verbietet `/ferienwohnung-ferienhaus-urlaub/*?*` (Suche mit Daten) und
+  `/verwalten/*` (Kalender); erlaubt sind Liste ohne Parameter und Detailseiten.
+  **Entscheidung Dez 2026: nicht umsetzen** (Angebot zu klein/uninteressant).
 - `diagnose.py` enthaelt diese Ziele, um vom Heimanschluss (Wohn-IP) gegenzupruefen.
 
 ## Offene Punkte
