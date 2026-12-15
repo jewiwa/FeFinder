@@ -16,7 +16,8 @@ class DemoScraper(Scraper):
                 url="https://example.com/demo", image=f"https://picsum.photos/seed/{leg['id']}{n}/800/500",
                 images=[f"https://picsum.photos/seed/{leg['id']}{n}-{k}/800/500" for k in range(3)],
                 price_total=rnd.randint(900, 2400), rating=round(rnd.uniform(4.3, 5.0), 2),
-                bedrooms=rnd.randint(2, 4), description="Demo-Eintrag zum Testen der Oberfläche."))
+                bedrooms=rnd.randint(2, 4), description="Demo-Eintrag zum Testen der Oberfläche.",
+                lat=round(rnd.uniform(60.3, 61.8), 4), lon=round(rnd.uniform(13.5, 16.0), 4)))
         return out
 
     def details(self, row):

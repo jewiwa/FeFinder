@@ -67,6 +67,7 @@ def parse_details(html):
         images=[img(i.get("url")) for i in c.get("images") or [] if i.get("url")],
         description=html_to_text(c.get("description")),
         facts=facts, sleeping=[], amenities=unique(amen), bedrooms=None,
+        lat=c.get("lat"), lon=c.get("lng"), exact_location=not c.get("hide_location"),
         location=", ".join([x["name"] for x in c.get("cities") or [] if x.get("type") == "CITY"][:3]) or None,
     )
 
@@ -87,6 +88,7 @@ def to_listing(r):
         images=[img(i["url"]) for i in imgs if i.get("url")],
         price_total=r.get("price_low_week"), currency="SEK",
         rating=r.get("reviews_avg") or None, bedrooms=None,
+        lat=r.get("lat"), lon=r.get("lng"),
         description=(f"{r['beds']} Betten · " if r.get("beds") else "")
                     + ", ".join(r.get("cities") or [])
                     + (f" · ab {r['price_low_week']} SEK/Woche" if r.get("price_low_week") else "")

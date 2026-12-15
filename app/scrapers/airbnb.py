@@ -79,7 +79,7 @@ def parse_page(html, leg):
             rating = float(mr.group(1).replace(",", "."))
         coord = (it["demandStayListing"].get("location") or {}).get("coordinate") or {}
         out.append(dict(
-            _lat=coord.get("latitude"), _lon=coord.get("longitude"),
+            lat=coord.get("latitude"), lon=coord.get("longitude"),
             source="airbnb", external_id=lid,
             title=f"{it.get('title', '')} – {it.get('subtitle') or ''}".strip(" –"),
             url=f"https://www.airbnb.de/rooms/{lid}?check_in={leg['checkin']}&check_out={leg['checkout']}&adults={leg['guests']}",
@@ -137,6 +137,8 @@ def parse_details(html):
         description=html_to_text(_ugc(desc.get("longDescriptionHtml")) or _ugc(desc.get("shortDescriptionHtml"))),
         facts=facts, sleeping=[x for x in sleeping if x], amenities=unique(amenities), bedrooms=bedrooms,
         location=(pp.get("location") or {}).get("subtitle"),
+        lat=(pp.get("location") or {}).get("latitude"), lon=(pp.get("location") or {}).get("longitude"),
+        exact_location=(pp.get("location") or {}).get("isExactLocation"),
     )
 
 def in_dalarna(lat, lon):
@@ -149,7 +151,7 @@ def in_dalarna(lat, lon):
     return not (lon < 14.0 and lat < 61.0)
 
 def passes(l, leg):
-    if "dalarna" in leg["location"].lower() and not in_dalarna(l.get("_lat"), l.get("_lon")):
+    if "dalarna" in leg["location"].lower() and not in_dalarna(l.get("lat"), l.get("lon")):
         return False
     if leg.get("max_price_per_night") and l.get("_per_night") and l["_per_night"] > leg["max_price_per_night"]:
         return False

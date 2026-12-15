@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import FastAPI, Request, Form
 from fastapi.responses import RedirectResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
+from fastapi.staticfiles import StaticFiles
 from apscheduler.schedulers.background import BackgroundScheduler
 from . import db, runner
 from .scrapers.stugknuten import StugknutenScraper
@@ -33,7 +34,8 @@ def enrich(row):
     imgs = json.loads(item.get("images") or "[]") or ([item["image"]] if item.get("image") else [])
     item.update(images=imgs, facts=det.get("facts") or [], long_description=det.get("description") or "",
                 sleeping=det.get("sleeping") or [], amenities=det.get("amenities") or [],
-                location=det.get("location"), has_details=bool(det))
+                location=det.get("location"), has_details=bool(det),
+                exact_location=det.get("exact_location", False))
     return item
 
 def next_scan():
@@ -56,6 +58,7 @@ async def lifespan(app):
     sched.shutdown(wait=False)
 
 app = FastAPI(lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=os.path.join(os.path.dirname(__file__), "static")), name="static")
 
 @app.get("/")
 def index(request: Request, leg: int | None = None):

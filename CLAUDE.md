@@ -15,6 +15,9 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
 - Detailseiten: nach den Suchen laedt `runner._fetch_details` fuer neue/gemerkte Listings ohne
   Details (max. 250 pro Lauf) `Scraper.details(row)` → Spalten `images` (JSON-Liste) und `details`
   (JSON: description, facts, sleeping, amenities, location). Swipe-Karte zeigt Galerie mit allen Bildern.
+- Karte: Spalten `lat`/`lon` (aus der Suche, Detailseite ueberschreibt). Swipe-Karte zeigt OpenStreetMap
+  per Leaflet (lokal unter `app/static/leaflet`, v1.9.4), antippen = Vollbild mit Zoom. Kacheln laedt
+  der Browser direkt von tile.openstreetmap.org.
 - `diagnose.py` – Standalone-Skript (nur stdlib), speichert Roh-Antworten der Portale
 - Scheduler: APScheduler im Prozess, Intervall `SCAN_INTERVAL_HOURS` (Standard 84),
   gerechnet ab dem letzten Lauf in `runs` (uebersteht Neustarts); manuell ueber "Jetzt suchen"

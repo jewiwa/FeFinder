@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS listings (
   rating REAL, bedrooms INTEGER, description TEXT,
   images TEXT,                 -- JSON-Liste aller Bild-URLs (aus Suche, spaeter von der Detailseite)
   details TEXT,                -- JSON von der Detailseite: description, facts, sleeping, amenities
+  lat REAL, lon REAL,          -- (ungefaehrer) Standort fuer die Karte
   first_seen TEXT DEFAULT CURRENT_TIMESTAMP,
   last_seen TEXT DEFAULT CURRENT_TIMESTAMP,
   status TEXT DEFAULT 'new',   -- new | liked | rejected
@@ -57,7 +58,9 @@ SEED_LEGS = [
 ]
 
 MIGRATIONS = {"images": "ALTER TABLE listings ADD COLUMN images TEXT",
-              "details": "ALTER TABLE listings ADD COLUMN details TEXT"}
+              "details": "ALTER TABLE listings ADD COLUMN details TEXT",
+              "lat": "ALTER TABLE listings ADD COLUMN lat REAL",
+              "lon": "ALTER TABLE listings ADD COLUMN lon REAL"}
 
 def init():
     with conn() as c:
@@ -77,15 +80,16 @@ def upsert_listing(c, leg_id, l):
     row = c.execute("SELECT id FROM listings WHERE leg_id=? AND source=? AND external_id=?",
                     (leg_id, l["source"], l["external_id"])).fetchone()
     if row:
-        c.execute("UPDATE listings SET last_seen=CURRENT_TIMESTAMP, price_total=?, url=?, description=? WHERE id=?",
-                  (l.get("price_total"), l.get("url"), l.get("description"), row["id"]))
+        c.execute("""UPDATE listings SET last_seen=CURRENT_TIMESTAMP, price_total=?, url=?, description=?,
+                     lat=COALESCE(lat, ?), lon=COALESCE(lon, ?) WHERE id=?""",
+                  (l.get("price_total"), l.get("url"), l.get("description"), l.get("lat"), l.get("lon"), row["id"]))
         return False
     imgs = l.get("images") or ([l["image"]] if l.get("image") else [])
     c.execute("""INSERT INTO listings(leg_id,source,external_id,title,url,image,price_total,currency,
-                 rating,bedrooms,description,images) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+                 rating,bedrooms,description,images,lat,lon) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
               (leg_id, l["source"], l["external_id"], l.get("title"), l.get("url"), imgs[0] if imgs else None,
                l.get("price_total"), l.get("currency", "EUR"), l.get("rating"), l.get("bedrooms"),
-               l.get("description"), json.dumps(imgs)))
+               l.get("description"), json.dumps(imgs), l.get("lat"), l.get("lon")))
     return True
 
 def save_details(c, listing_id, d):
@@ -94,6 +98,8 @@ def save_details(c, listing_id, d):
     imgs = d.pop("images", None)
     if imgs:
         c.execute("UPDATE listings SET images=?, image=? WHERE id=?", (json.dumps(imgs), imgs[0], listing_id))
+    if d.get("lat") is not None and d.get("lon") is not None:
+        c.execute("UPDATE listings SET lat=?, lon=? WHERE id=?", (d["lat"], d["lon"], listing_id))
     if d.get("bedrooms"):
         c.execute("UPDATE listings SET bedrooms=? WHERE id=?", (d["bedrooms"], listing_id))
     c.execute("UPDATE listings SET details=? WHERE id=?", (json.dumps(d, ensure_ascii=False), listing_id))

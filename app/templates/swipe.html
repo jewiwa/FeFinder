@@ -25,6 +25,16 @@
 <button type="button" class="more" id="more" hidden>Mehr lesen</button>
 {% endif %}
 {% if item.sleeping %}<h4>Schlafaufteilung</h4><ul class="sleep">{% for s in item.sleeping %}<li>{{s}}</li>{% endfor %}</ul>{% endif %}
+{% if item.lat is not none and item.lon is not none %}
+<h4>Lage</h4>
+<div class="mapbox" id="mapbox" data-lat="{{item.lat}}" data-lon="{{item.lon}}" data-exact="{{1 if item.exact_location else 0}}">
+  <div id="map"></div>
+  <button type="button" class="nav close" aria-label="Karte schließen">✕</button>
+  <span class="hint">Antippen zum Vergrößern</span>
+</div>
+<div class="mut">{{'Standort laut Anbieter' if item.exact_location else 'Ungefährer Standort'}} ·
+<a href="https://www.openstreetmap.org/?mlat={{item.lat}}&mlon={{item.lon}}#map=13/{{item.lat}}/{{item.lon}}" target="_blank" rel="noopener">In OpenStreetMap öffnen</a></div>
+{% endif %}
 {% if item.amenities %}<details><summary>Ausstattung ({{item.amenities|length}})</summary>
 <div class="chips small">{% for a in item.amenities %}<span>{{a}}</span>{% endfor %}</div></details>{% endif %}
 {% if not item.has_details %}<p class="mut">Alle Bilder und die ausführliche Beschreibung werden beim nächsten Suchlauf geladen.</p>{% endif %}
