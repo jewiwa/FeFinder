@@ -119,7 +119,13 @@ def parse_details(html):
     if free:
         facts.append(f"Kostenlos stornierbar bis {date.fromisoformat(free):%d.%m.%Y}")
     loc = a.get("location") or {}
+    # Merkmale, die Holidu selbst vergibt (z. B. "Direkt am Wasser", "Auto empfohlen") → app/tags.py
+    portal_tags = [c.get("value") for c in a.get("characteristics") or []
+                   if c.get("id") in ("VIEW", "OTHERS") and isinstance(c.get("value"), str)]
+    portal_tags += [x.get("value") for k in ("tags", "goodToKnow", "reasonsToBook", "fuzzyTagReasonsToBook")
+                    for x in a.get(k) or [] if isinstance(x, dict) and x.get("value")]
     return dict(
+        portal_tags=unique(portal_tags),
         images=_photos(a), description=html_to_text(det.get("description") or ""),
         facts=facts, sleeping=sleeping, amenities=unique(amen), bedrooms=det.get("bedroomsCount"),
         location=loc.get("name"),

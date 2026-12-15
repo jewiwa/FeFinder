@@ -1,0 +1,181 @@
+"""Tags fuer die Swipe-Karte: vergleichbare Merkmale ueber alle Portale.
+
+Drei Quellen, ausgewertet beim Anzeigen (keine DB-Spalte noetig, Regeln wirken sofort auf alle Daten):
+1. Strukturierte Angaben der Portale: Ausstattung (amenities), Holidu-Merkmale (portal_tags), Eckdaten.
+2. Stichworte in der Beschreibung (Deutsch, Englisch, Schwedisch) – vor allem fuer Warnungen.
+3. Berechnet: Preis im Vergleich zur Etappe, Betten vs. Personen, Bewertung, Stornierung.
+
+Jeder Tag ist (Text, Art) mit Art "good" (gruen), "warn" (orange) oder "info" (grau)."""
+import re
+
+def _rx(*words):
+    return re.compile("|".join(words), re.I)
+
+# Merkmal: (Text, Art, Muster fuer strukturierte Angaben, Muster fuer die Beschreibung oder None)
+FEATURES = [
+    ("Am Wasser", "good",
+     _rx(r"\bam see\b", r"direkt am wasser", r"seezugang", r"am wasser", r"seeblick", r"strandzugang",
+         r"\blake\b", r"\bsee \(", r"wassernähe", r"waterfront", r"strand in der nähe", r"see in der nähe"),
+     _rx(r"direkt am see", r"am seeufer", r"seegrundstück", r"eigener strand", r"eigenem strand",
+         r"lake ?view", r"lakeside", r"by the lake", r"on the lake", r"lake ?front", r"private beach",
+         r"own beach", r"sjötomt", r"egen strand", r"sjöutsikt", r"vid sjön", r"precis vid sjön")),
+    ("Steg", "good", _rx(r"\bsteg\b", r"\bbrygga\b", r"\bjetty\b", r"\bdock\b"),
+     _rx(r"\b(boots|bade)?steg\b", r"\bbrygga\b", r"\bjetty\b", r"\bdock\b", r"\bpier\b")),
+    ("Sauna", "good", _rx(r"sauna", r"bastu"), _rx(r"\bsauna", r"\bbastu")),
+    ("Kamin", "good", _rx(r"kamin", r"fireplace", r"holzofen", r"wood ?stove", r"öppen spis"),
+     _rx(r"\bkamin", r"fireplace", r"öppen spis", r"braskamin", r"kakelugn", r"vedspis", r"wood ?stove")),
+    ("Whirlpool", "good", _rx(r"whirlpool", r"jacuzzi", r"hot ?tub"), None),
+    ("WLAN", "info", _rx(r"wlan", r"wi-?fi", r"internet", r"broadband"), None),
+    ("Auto nötig", "info", _rx(r"auto empfohlen"), None),
+    ("Skilift nah", "info", _rx(r"skilift", r"ski-in", r"ski in", r"piste"), None),
+]
+
+# Boot: beim Haus (inklusive) oder nur Verleih in der Gegend – beides kommt oft vor
+BOAT = _rx(r"ruderboot", r"\bboot\b", r"\bkanu\b", r"\bkajak", r"row(ing)? ?boat", r"\bboat\b", r"\bcanoe\b",
+           r"\bkayak", r"roddbåt", r"\bbåt\b", r"\bkanot\b")
+BOAT_AT_HOUSE = _rx(r"inbegriffen", r"inklusive", r"zur verfügung", r"vorhanden", r"gehört", r"zum haus", r"included",
+                    r"available for (our )?guests", r"free (use|of charge)", r"kostenlos", r"ingår", r"finns att låna",
+                    r"\bfrei\b", r"zur freien")
+BOAT_RENTAL = _rx(r"miet", r"leih", r"lieh", r"verleih", r"rental", r"\brent", r"\bhyr", r"gegen (gebühr|aufpreis)", r"bootsfahrt",
+                  r"kanufahr", r"canoeing", r"kanutour", r"paddeltour")
+BOAT_STRUCT_HOUSE = _rx(r"boot vorhanden", r"^boot$", r"ruderboot", r"\| boot \|", r"boat included")
+BOAT_STRUCT_RENTAL = _rx(r"boat rental", r"canoe rental", r"bootsfahrten", r"kanufahren", r"bootsverleih", r"kanuverleih")
+
+OUTHOUSE = _rx(r"plumpsklo", r"utedass", r"torrdass", r"outhouse", r"trockentoilette", r"komposttoilette",
+               r"dry toilet", r"compost(ing)? toilet", r"outdoor toilet", r"außentoilette")
+NO_WATER = _rx(r"kein fließendes wasser", r"no running water", r"inget rinnande vatten", r"ej rinnande vatten",
+               r"utan rinnande vatten", r"without running water", r"wasser (muss|aus dem) brunnen")
+CLEANING = _rx(r"endreinigung", r"slutstäd", r"final cleaning", r"departure cleaning", r"cleaning fee",
+               r"clean before (their |your )?departure", r"guests clean", r"städa själv", r"selbst reinigen",
+               r"reinigung (ist )?nicht inklusive")
+LINEN = _rx(r"bettwäsche", r"sänglinne", r"sängkläder", r"bed ?linen", r"\blinen\b", r"bed ?sheets")
+INCLUDED = _rx(r"inklusive", r"inkl\.", r"inbegriffen", r"included", r"includes", r"ingår", r"ist im preis",
+               r"is provided", r"werden gestellt", r"bereitgestellt")
+NOT_INCLUDED = _rx(r"nicht inklusive", r"nicht inbegriffen", r"nicht im preis", r"mitbringen", r"mitzubringen",
+                   r"bring (your )?own", r"not included", r"ingår (ej|inte)", r"tas med", r"ta med",
+                   r"selbst mit", r"exklusive")
+EXTRA_COST = _rx(r"\bextra\b", r"gegen gebühr", r"zusätzlich", r"aufpreis", r"can be rented", r"kann gemietet",
+                 r"for a fee", r"\bhyras\b", r"\bsek\b", r"\bkr\b", r"€", r"\beur\b", r"tillägg")
+
+def _verdict(text, subj):
+    """'no' = ausdruecklich nicht inklusive, 'yes' = inklusive, 'extra' = Kosten erwaehnt, None = unklar."""
+    if _near(text, subj, NOT_INCLUDED, 60):
+        return "no"
+    if _near(text, subj, INCLUDED, 60):
+        return "yes"
+    if _near(text, subj, EXTRA_COST, 60):
+        return "extra"
+    return None
+
+def _near(text, subj, word_rx, window=90):
+    """Steht eines der Woerter im selben Satz wie das Subjekt (hoechstens window Zeichen entfernt)?"""
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+|\s\|\s", text):
+        for m in subj.finditer(sentence):
+            if word_rx.search(sentence[max(0, m.start() - window): m.end() + window]):
+                return True
+    return False
+
+def _beds_capacity(sleeping):
+    """Schlafplaetze ohne Schlafsofa aus der Schlafaufteilung schaetzen.
+    Liefert (Plaetze, hat_Sofa) oder (None, False), wenn nichts bekannt ist."""
+    if not sleeping:
+        return None, False
+    cap, sofa = 0, False
+    for line in sleeping:
+        beds = line.split(":", 1)[-1]
+        for part in beds.split(","):
+            part = part.strip().lower()
+            m = re.match(r"(\d+)\s*×?\s*(.*)", part)
+            n, kind = (int(m.group(1)), m.group(2)) if m else (1, part)
+            if re.search(r"sofa|couch|matratze|mattress|luftmatratze", kind):
+                sofa = True
+            elif re.search(r"doppel|queen|king|double|etagen|bunk|hochbett", kind):
+                cap += 2 * n
+            elif kind:
+                cap += n
+    return cap, sofa
+
+def per_night(item, nights):
+    """Preis pro Nacht in EUR (Stugknuten: Mindestpreis pro Woche in SEK, grob umgerechnet)."""
+    p = item.get("price_total")
+    if not p:
+        return None
+    if item.get("currency") == "SEK":
+        from .scrapers.stugknuten import StugknutenScraper
+        return p / StugknutenScraper.SEK_PER_EUR / 7
+    return p / max(nights, 1)
+
+def compute(item, leg=None, price_cut=None):
+    """Tags fuer ein (mit main.enrich aufbereitetes) Listing. price_cut = (unteres, oberes Drittel)
+    der Preise pro Nacht in der Etappe."""
+    structured = " | ".join([*item.get("amenities", []), *item.get("portal_tags", []), *item.get("facts", [])])
+    desc = " ".join([item.get("title") or "", item.get("long_description") or ""])
+    tags, seen = [], set()
+
+    def add(text, kind):
+        if text not in seen:
+            seen.add(text)
+            tags.append((text, kind))
+
+    # Warnungen zuerst, sie sind fuer die Entscheidung am wichtigsten
+    if OUTHOUSE.search(structured) or OUTHOUSE.search(desc):
+        add("Plumpsklo", "warn")
+    if NO_WATER.search(desc):
+        add("Kein fließendes Wasser", "warn")
+    if CLEANING.search(desc):
+        # Wird die Endreinigung erwaehnt, ist sie meist Sache der Gaeste oder kostet extra
+        if _verdict(desc, CLEANING) == "yes":
+            add("Endreinigung inklusive", "good")
+        else:
+            add("Endreinigung selbst/extra", "warn")
+    elif re.search(r"endreinigung inklusive|final cleaning included", structured, re.I):
+        add("Endreinigung inklusive", "good")
+    if LINEN.search(desc) or LINEN.search(structured):
+        v = _verdict(desc + " | " + structured, LINEN)
+        if v in ("no", "extra"):
+            add("Bettwäsche mitbringen/extra", "warn")
+        elif v == "yes":
+            add("Bettwäsche inklusive", "good")
+    if any("nicht verfügbar" in f for f in item.get("facts", [])):
+        add("Nicht verfügbar", "warn")
+
+    guests = (leg or {}).get("guests")
+    cap, sofa = _beds_capacity(item.get("sleeping"))
+    if guests and cap is not None and cap:
+        if cap >= guests:
+            add(f"Betten für {guests}", "good")
+        elif sofa:
+            add("Teils Schlafsofa", "warn")
+        else:
+            add(f"Nur {cap} Schlafplätze", "warn")
+
+    s_pad = f"| {structured} |"
+    if BOAT_STRUCT_HOUSE.search(s_pad) or _near(desc, BOAT, BOAT_AT_HOUSE, 60):
+        add("Boot inklusive", "good")
+    elif BOAT_STRUCT_RENTAL.search(structured) or _near(desc, BOAT, BOAT_RENTAL, 60):
+        add("Bootsverleih in der Nähe", "info")
+
+    for text, kind, srx, drx in FEATURES:
+        if srx.search(structured) or (drx is not None and drx.search(desc)):
+            add(text, kind)
+
+    if price_cut and item.get("_per_night"):
+        lo, hi = price_cut
+        if item["_per_night"] <= lo:
+            add("Günstig", "good")
+        elif item["_per_night"] >= hi:
+            add("Teurer", "info")
+    if item.get("rating") and item["rating"] >= 4.8:
+        add("Top bewertet", "good")
+    if any(f.startswith("Kostenlos stornierbar") for f in item.get("facts", [])):
+        add("Kostenlos stornierbar", "good")
+
+    order = {"warn": 0, "good": 1, "info": 2}
+    return sorted(tags, key=lambda t: order[t[1]])
+
+def price_thirds(values):
+    """Grenzen des guenstigsten und teuersten Drittels; None bei zu wenig Daten."""
+    v = sorted(x for x in values if x)
+    if len(v) < 6:
+        return None
+    return v[len(v) // 3], v[(2 * len(v)) // 3]

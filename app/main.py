@@ -6,7 +6,8 @@ from fastapi.responses import RedirectResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from apscheduler.schedulers.background import BackgroundScheduler
-from . import db, runner
+from datetime import date
+from . import db, runner, tags
 from .scrapers.stugknuten import StugknutenScraper
 
 HOURS = int(os.environ.get("SCAN_INTERVAL_HOURS", "84"))
@@ -25,8 +26,21 @@ def price_text(item):
 
 templates.env.filters["price"] = price_text
 
-def enrich(row):
-    """Listing fuer die Anzeige: Bilderliste und Details (JSON-Spalten) auspacken."""
+def nights(leg):
+    return max((date.fromisoformat(leg["checkout"]) - date.fromisoformat(leg["checkin"])).days, 1)
+
+def leg_context(c, leg_id):
+    """Etappe und Preisdrittel (pro Nacht) aller noch relevanten Treffer – Grundlage fuer 'Guenstig'."""
+    leg = c.execute("SELECT * FROM legs WHERE id=?", (leg_id,)).fetchone()
+    if not leg:
+        return None, None
+    leg = dict(leg)
+    rows = c.execute("SELECT price_total,currency FROM listings WHERE leg_id=? AND status!='rejected' AND dup_of IS NULL",
+                     (leg_id,)).fetchall()
+    return leg, tags.price_thirds([tags.per_night(dict(r), nights(leg)) for r in rows])
+
+def enrich(row, leg=None, cut=None):
+    """Listing fuer die Anzeige: Bilderliste und Details (JSON-Spalten) auspacken, Tags berechnen."""
     if not row:
         return None
     item = dict(row)
@@ -35,7 +49,12 @@ def enrich(row):
     item.update(images=imgs, facts=det.get("facts") or [], long_description=det.get("description") or "",
                 sleeping=det.get("sleeping") or [], amenities=det.get("amenities") or [],
                 location=det.get("location"), has_details=bool(det),
-                exact_location=det.get("exact_location", False))
+                exact_location=det.get("exact_location", False), portal_tags=det.get("portal_tags") or [])
+    if leg:
+        item["_per_night"] = tags.per_night(item, nights(leg))
+        if item["_per_night"] and leg.get("guests"):
+            item["per_person"] = item["_per_night"] / leg["guests"]
+    item["tags"] = tags.compute(item, leg, cut)
     return item
 
 def next_scan():
@@ -70,7 +89,8 @@ def index(request: Request, leg: int | None = None):
                         "ORDER BY rating DESC LIMIT 1", (cur,)).fetchone() if cur else None
         left = c.execute("SELECT COUNT(*) n FROM listings WHERE leg_id=? AND status='new' AND dup_of IS NULL",
                          (cur,)).fetchone()["n"] if cur else 0
-        item = enrich(nxt)
+        leg_row, cut = leg_context(c, cur) if cur else (None, None)
+        item = enrich(nxt, leg_row, cut)
         if item:
             item["others"] = alternatives(c, item["id"])
     return templates.TemplateResponse(request, "swipe.html", dict(legs=legs, cur=cur, item=item, left=left))
@@ -94,7 +114,8 @@ def swipe(lid: int, verdict: str = Form(...)):
 @app.get("/liked")
 def liked(request: Request):
     with db.conn() as c:
-        rows = [enrich(r) for r in c.execute(
+        ctx = {}
+        rows = [enrich(r, *ctx.setdefault(r["leg_id"], leg_context(c, r["leg_id"]))) for r in c.execute(
             "SELECT l.*, g.name leg_name FROM listings l JOIN legs g ON g.id=l.leg_id "
             "LEFT JOIN listings m ON m.id=l.dup_of "
             "WHERE l.status='liked' AND (l.dup_of IS NULL OR m.status IS NOT 'liked') ORDER BY g.checkin")]

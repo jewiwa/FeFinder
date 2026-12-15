@@ -25,6 +25,13 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   `dup_of IS NULL`, Duplikate als "Gleiches Haus auch bei" mit Preis; ein Swipe setzt neue Duplikate mit.
   Kalibriert Dez 2026: echtes Paar (Tomtebo, Airbnb/Holidu) Abstand 0–3, verschiedene Haeuser >= 13.
   Ohne Zuschnitt (Airbnb 16:9, Holidu 3:2) lag das echte Paar bei 9 → Zuschnitt ist wichtig.
+- Tags: `app/tags.py` berechnet beim Anzeigen (keine DB-Spalte) farbige Chips aus Ausstattung,
+  Holidu-Merkmalen (`details.portal_tags`), Eckdaten und Stichworten der Beschreibung (DE/EN/SV):
+  Warnungen (Plumpsklo, kein fliessendes Wasser, Endreinigung selbst/extra, Bettwaesche mitbringen,
+  zu wenig Betten/Schlafsofa), Pluspunkte (Am Wasser, Steg, Boot inklusive, Sauna, Kamin, Guenstig =
+  guenstigstes Drittel pro Nacht der Etappe, Top bewertet >= 4.8, kostenlos stornierbar), Info (WLAN,
+  Bootsverleih in der Naehe, Auto noetig, Teurer). Inklusive/extra wird nur im selben Satz gewertet.
+  Kalibriert an 36 echten Haeusern (Dez 2026); "Boat rental"/"Kanu mieten" ist Verleih, nicht Boot am Haus.
 - `diagnose.py` – Standalone-Skript (nur stdlib), speichert Roh-Antworten der Portale
 - Scheduler: APScheduler im Prozess, Intervall `SCAN_INTERVAL_HOURS` (Standard 84),
   gerechnet ab dem letzten Lauf in `runs` (uebersteht Neustarts); manuell ueber "Jetzt suchen"
@@ -88,6 +95,8 @@ Weitere Stopps der Schweden-Route folgen.
 2. Erster echter Lauf auf Unraid, Fehler unter `/legs` ("Letzte Suchlaeufe") auswerten.
 3. Weitere Etappen/Route eintragen; Regionsfilter verallgemeinern (nicht nur Dalarna).
 4. Touch-Swipe auf dem Handy (aktuell Buttons + Pfeiltasten).
+4a. Tags Schritt 2: Entfernung zu See und Supermarkt aus OpenStreetMap (Overpass), Filter nach Tags,
+    Vergleichstabelle fuer Favoriten.
 5. Optional: Booking.com/Interhome per Headless-Browser (Playwright), Benachrichtigung bei neuen Treffern.
 
 ## Deployment

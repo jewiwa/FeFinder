@@ -18,7 +18,8 @@
 <div class="mut">{{item.location or ''}}{{' · ' if item.location}}{{item.source}} · ★ {{item.rating or '–'}}</div>
 {% if item.facts %}<div class="chips">{% for f in item.facts %}<span>{{f}}</span>{% endfor %}</div>
 {% else %}<div class="chips"><span>{{item.bedrooms or '?'}} Schlafzimmer</span></div>{% endif %}
-<p><b>{{item|price}}</b> <span class="mut">bei {{item.source}}</span></p>
+<p><b>{{item|price}}</b> <span class="mut">bei {{item.source}}{% if item._per_night %} · ≈ {{'%.0f'|format(item._per_night)}} €/Nacht{% endif %}{% if item.per_person %} · {{'%.0f'|format(item.per_person)}} €/Person/Nacht{% endif %}</span></p>
+{% if item.tags %}<div class="tags">{% for t, kind in item.tags %}<span class="{{kind}}">{{'⚠ ' if kind == 'warn'}}{{t}}</span>{% endfor %}</div>{% endif %}
 {% if item.others %}<div class="also">Gleiches Haus auch bei:
 {% for o in item.others %}<a href="{{o.url}}" target="_blank" rel="noopener">{{o.source}} – {{o|price}}</a>{% endfor %}</div>{% endif %}
 <p class="mut">{{item.description or ''}}</p>
