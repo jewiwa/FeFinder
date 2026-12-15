@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS listings (
   images TEXT,                 -- JSON-Liste aller Bild-URLs (aus Suche, spaeter von der Detailseite)
   details TEXT,                -- JSON von der Detailseite: description, facts, sleeping, amenities
   lat REAL, lon REAL,          -- (ungefaehrer) Standort fuer die Karte
+  img_hash TEXT,               -- JSON-Liste von Bild-Hashes (dedupe.py)
+  dup_of INTEGER,              -- gleiches Haus wie Listing dup_of (anderes Portal)
   first_seen TEXT DEFAULT CURRENT_TIMESTAMP,
   last_seen TEXT DEFAULT CURRENT_TIMESTAMP,
   status TEXT DEFAULT 'new',   -- new | liked | rejected
@@ -60,7 +62,9 @@ SEED_LEGS = [
 MIGRATIONS = {"images": "ALTER TABLE listings ADD COLUMN images TEXT",
               "details": "ALTER TABLE listings ADD COLUMN details TEXT",
               "lat": "ALTER TABLE listings ADD COLUMN lat REAL",
-              "lon": "ALTER TABLE listings ADD COLUMN lon REAL"}
+              "lon": "ALTER TABLE listings ADD COLUMN lon REAL",
+              "img_hash": "ALTER TABLE listings ADD COLUMN img_hash TEXT",
+              "dup_of": "ALTER TABLE listings ADD COLUMN dup_of INTEGER"}
 
 def init():
     with conn() as c:
@@ -97,7 +101,7 @@ def save_details(c, listing_id, d):
     Status bleibt wie er ist."""
     imgs = d.pop("images", None)
     if imgs:
-        c.execute("UPDATE listings SET images=?, image=? WHERE id=?", (json.dumps(imgs), imgs[0], listing_id))
+        c.execute("UPDATE listings SET images=?, image=?, img_hash=NULL WHERE id=?", (json.dumps(imgs), imgs[0], listing_id))
     if d.get("lat") is not None and d.get("lon") is not None:
         c.execute("UPDATE listings SET lat=?, lon=? WHERE id=?", (d["lat"], d["lon"], listing_id))
     if d.get("bedrooms"):

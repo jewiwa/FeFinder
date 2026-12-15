@@ -1,5 +1,5 @@
 import logging, threading
-from . import db
+from . import db, dedupe
 from .scrapers import SCRAPERS
 from .scrapers.base import Scraper
 
@@ -42,6 +42,19 @@ def _run():
                 c.execute("INSERT INTO runs(source,leg_id,found,new,error) VALUES(?,?,?,?,?)",
                           (s.name, leg["id"], found, new, err))
     _fetch_details()
+    _dedupe()
+
+def _dedupe():
+    err = None
+    pairs = dups = 0
+    try:
+        pairs, dups = dedupe.run(status)
+    except Exception as e:
+        err = str(e)
+        log.warning("Duplikatsuche fehlgeschlagen: %s", e)
+    with db.conn() as c:
+        c.execute("INSERT INTO runs(source,leg_id,found,new,error) VALUES(?,?,?,?,?)",
+                  ("Duplikate", None, pairs, dups, err))
 
 def _fetch_details():
     """Fuer neue und gemerkte Listings ohne Details die Detailseite laden (alle Bilder, Beschreibung,
