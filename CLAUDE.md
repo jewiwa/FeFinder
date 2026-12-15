@@ -18,6 +18,13 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
 - Karte: Spalten `lat`/`lon` (aus der Suche, Detailseite ueberschreibt). Swipe-Karte zeigt OpenStreetMap
   per Leaflet (lokal unter `app/static/leaflet`, v1.9.4), antippen = Vollbild mit Zoom. Kacheln laedt
   der Browser direkt von tile.openstreetmap.org.
+- Duplikate: `app/dedupe.py` laeuft nach den Detailseiten. Kandidaten = gleiche Etappe, anderes Portal,
+  <= 2 km. Bis 12 Vorschaubilder je Listing → Mittelausschnitt 3:2 → 64-bit-dHash (Spalte `img_hash`).
+  Gleich = Hamming <= 8; Duplikat bei >= 2 gleichen Fotos (oder 1 Foto + <= 1 km + gleiche Schlafzimmer).
+  Spalte `dup_of` zeigt aufs Haupt-Listing (bewertet vor neu, dann meiste Bilder). Swipe-Seite zeigt nur
+  `dup_of IS NULL`, Duplikate als "Gleiches Haus auch bei" mit Preis; ein Swipe setzt neue Duplikate mit.
+  Kalibriert Dez 2026: echtes Paar (Tomtebo, Airbnb/Holidu) Abstand 0–3, verschiedene Haeuser >= 13.
+  Ohne Zuschnitt (Airbnb 16:9, Holidu 3:2) lag das echte Paar bei 9 → Zuschnitt ist wichtig.
 - `diagnose.py` – Standalone-Skript (nur stdlib), speichert Roh-Antworten der Portale
 - Scheduler: APScheduler im Prozess, Intervall `SCAN_INTERVAL_HOURS` (Standard 84),
   gerechnet ab dem letzten Lauf in `runs` (uebersteht Neustarts); manuell ueber "Jetzt suchen"

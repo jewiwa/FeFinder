@@ -38,7 +38,7 @@ def thumb(url):
         return url.split("?")[0] + "?w=240&h=240&fit=max"
     return url
 
-RATIO = 16 / 9   # Airbnb-Vorschauen sind 16:9, Holidu 3:2 → alle auf denselben Mittelausschnitt bringen
+RATIO = 3 / 2   # Airbnb-Vorschauen sind breiter (16:9), Holidu schneidet auf 3:2 zu → gemeinsamer Mittelausschnitt
 
 def _crop(im):
     w, h = im.size
@@ -125,8 +125,9 @@ def run(status=None):
 
     byid = {r["id"]: r for r in rows}
     groups = {}
-    for x in list(parent):
-        groups.setdefault(find(x), set()).add(x)
+    for x in list(parent):              # Schluessel = alle Nicht-Wurzeln; Wurzel selbst mit aufnehmen
+        root = find(x)
+        groups.setdefault(root, {root}).add(x)
     dups = 0
     with db.conn() as c:
         for members in groups.values():
