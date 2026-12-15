@@ -65,10 +65,20 @@ def index(request: Request, leg: int | None = None):
     with db.conn() as c:
         legs = [dict(r) for r in c.execute("SELECT * FROM legs ORDER BY checkin")]
         cur = leg or (legs[0]["id"] if legs else None)
-        nxt = c.execute("SELECT * FROM listings WHERE leg_id=? AND status='new' ORDER BY rating DESC LIMIT 1",
-                        (cur,)).fetchone() if cur else None
-        left = c.execute("SELECT COUNT(*) n FROM listings WHERE leg_id=? AND status='new'", (cur,)).fetchone()["n"] if cur else 0
-    return templates.TemplateResponse(request, "swipe.html", dict(legs=legs, cur=cur, item=enrich(nxt), left=left))
+        # Duplikate (dup_of gesetzt) erscheinen nicht einzeln, sondern als "Auch bei" am Haupt-Listing
+        nxt = c.execute("SELECT * FROM listings WHERE leg_id=? AND status='new' AND dup_of IS NULL "
+                        "ORDER BY rating DESC LIMIT 1", (cur,)).fetchone() if cur else None
+        left = c.execute("SELECT COUNT(*) n FROM listings WHERE leg_id=? AND status='new' AND dup_of IS NULL",
+                         (cur,)).fetchone()["n"] if cur else 0
+        item = enrich(nxt)
+        if item:
+            item["others"] = alternatives(c, item["id"])
+    return templates.TemplateResponse(request, "swipe.html", dict(legs=legs, cur=cur, item=item, left=left))
+
+def alternatives(c, lid):
+    """Dasselbe Haus bei anderen Portalen (fuer Preisvergleich und Links)."""
+    return [dict(r) for r in c.execute(
+        "SELECT id,source,url,price_total,currency FROM listings WHERE dup_of=? ORDER BY price_total", (lid,))]
 
 @app.post("/swipe/{lid}")
 def swipe(lid: int, verdict: str = Form(...)):
@@ -77,13 +87,19 @@ def swipe(lid: int, verdict: str = Form(...)):
     with db.conn() as c:
         row = c.execute("SELECT leg_id FROM listings WHERE id=?", (lid,)).fetchone()
         c.execute("UPDATE listings SET status=? WHERE id=?", (verdict, lid))
+        # gilt fuer das ganze Haus: noch unbewertete Duplikate bei anderen Portalen mitnehmen
+        c.execute("UPDATE listings SET status=? WHERE dup_of=? AND status='new'", (verdict, lid))
     return RedirectResponse(f"/?leg={row['leg_id']}", 303)
 
 @app.get("/liked")
 def liked(request: Request):
     with db.conn() as c:
         rows = [enrich(r) for r in c.execute(
-            "SELECT l.*, g.name leg_name FROM listings l JOIN legs g ON g.id=l.leg_id WHERE status='liked' ORDER BY g.checkin")]
+            "SELECT l.*, g.name leg_name FROM listings l JOIN legs g ON g.id=l.leg_id "
+            "LEFT JOIN listings m ON m.id=l.dup_of "
+            "WHERE l.status='liked' AND (l.dup_of IS NULL OR m.status IS NOT 'liked') ORDER BY g.checkin")]
+        for r in rows:
+            r["others"] = alternatives(c, r["id"])
     return templates.TemplateResponse(request, "liked.html", dict(rows=rows))
 
 @app.get("/legs")
@@ -112,6 +128,7 @@ def edit_leg(lid: int, name: str = Form(...), location: str = Form(...), checkin
         old = c.execute("SELECT location,checkin,checkout,guests,min_bedrooms,max_price_per_night FROM legs WHERE id=?", (lid,)).fetchone()
         if old and tuple(old) != crit:
             c.execute("DELETE FROM listings WHERE leg_id=? AND status='new'", (lid,))
+            c.execute("UPDATE listings SET dup_of=NULL WHERE dup_of IS NOT NULL AND dup_of NOT IN (SELECT id FROM listings)")
         c.execute("UPDATE legs SET name=?,location=?,checkin=?,checkout=?,guests=?,min_bedrooms=?,max_price_per_night=? WHERE id=?",
                   (name, *crit, lid))
     return RedirectResponse("/legs", 303)
