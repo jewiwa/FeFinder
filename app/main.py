@@ -94,13 +94,45 @@ def index(request: Request, leg: int | None = None):
         leg_row, cut = leg_context(c, cur) if cur else (None, None)
         item = enrich(nxt, leg_row, cut)
         if item:
-            item["others"] = alternatives(c, item["id"])
+            price_compare(item, alternatives(c, item["id"]), leg_row)
     return templates.TemplateResponse(request, "swipe.html", dict(legs=legs, cur=cur, item=item, left=left))
 
 def alternatives(c, lid):
     """Dasselbe Haus bei anderen Portalen (fuer Preisvergleich und Links)."""
     return [dict(r) for r in c.execute(
         "SELECT id,source,url,price_total,currency FROM listings WHERE dup_of=? ORDER BY price_total", (lid,))]
+
+def price_compare(item, others, leg):
+    """Preise desselben Hauses bei allen Portalen vergleichen. item["prices"]: Liste nach Preis pro Nacht,
+    mit Abstand zum guenstigsten. Gezaehlt werden nur Preise fuer die Reisedaten (Airbnb, Holidu);
+    Stugknuten liefert nur einen Ab-Preis pro Woche und wird als Richtwert gezeigt.
+    Ist ein anderes Portal deutlich guenstiger, kommt ein Tag dazu."""
+    item["others"] = others
+    if not others:
+        return
+    n = nights(leg) if leg else 7
+    entries = []
+    for o in [item, *others]:
+        pn = tags.per_night(o, n)
+        entries.append(dict(source=o["source"], url=o["url"], price=price_text(o), per_night=pn,
+                            total=pn * n if pn else None, exact=o.get("currency") != "SEK", shown=o is item))
+    entries.sort(key=lambda e: (not e["exact"], e["per_night"] is None, e["per_night"] or 0))
+    exact = [e for e in entries if e["exact"] and e["total"]]
+    best = exact[0] if exact else None
+    for e in entries:
+        e["best"] = e is best and len(exact) > 1
+        if best and e is not best and e["exact"] and e["total"]:
+            e["diff"] = e["total"] - best["total"]
+            e["pct"] = 100 * e["diff"] / best["total"]
+    item["prices"] = entries
+    spread = exact[-1]["total"] - best["total"] if len(exact) > 1 else 0
+    # Kleinere Abweichungen sind Rundung/Waehrung, keine echten Preisunterschiede
+    item["price_differs"] = spread >= max(10, 0.02 * best["total"]) if best else False
+    shown = next(e for e in entries if e["shown"])
+    if item["price_differs"] and not shown["best"] and shown.get("diff", 0) >= max(10, 0.02 * best["total"]):
+        num = f"{shown['diff']:,.0f}".replace(",", ".")
+        item["tags"].insert(next((i for i, t in enumerate(item["tags"]) if t[1] != "warn"), len(item["tags"])),
+                            (f"Bei {best['source']} {num} € günstiger", "good"))
 
 @app.post("/swipe/{lid}")
 def swipe(lid: int, verdict: str = Form(...)):
@@ -122,7 +154,7 @@ def liked(request: Request):
             "LEFT JOIN listings m ON m.id=l.dup_of "
             "WHERE l.status='liked' AND (l.dup_of IS NULL OR m.status IS NOT 'liked') ORDER BY g.checkin")]
         for r in rows:
-            r["others"] = alternatives(c, r["id"])
+            price_compare(r, alternatives(c, r["id"]), ctx[r["leg_id"]][0])
     return templates.TemplateResponse(request, "liked.html", dict(rows=rows))
 
 @app.get("/legs")

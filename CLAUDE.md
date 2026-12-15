@@ -22,7 +22,10 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   <= 2 km. Bis 12 Vorschaubilder je Listing → Mittelausschnitt 3:2 → 64-bit-dHash (Spalte `img_hash`).
   Gleich = Hamming <= 8; Duplikat bei >= 2 gleichen Fotos (oder 1 Foto + <= 1 km + gleiche Schlafzimmer).
   Spalte `dup_of` zeigt aufs Haupt-Listing (bewertet vor neu, dann meiste Bilder). Swipe-Seite zeigt nur
-  `dup_of IS NULL`, Duplikate als "Gleiches Haus auch bei" mit Preis; ein Swipe setzt neue Duplikate mit.
+  `dup_of IS NULL`; ein Swipe setzt neue Duplikate mit. Preisvergleich (`main.price_compare`): Tabelle aller
+  Portale nach Preis/Nacht, guenstigster markiert, sonst "+X € (+Y %)" auf den Gesamtpreis der Etappe; nur
+  Preise fuer die Reisedaten (Airbnb, Holidu) zaehlen, Stugknuten (Ab-Preis/Woche SEK) = "Richtwert".
+  Unterschied ab 10 € bzw. 2 % → Tag "Bei <Portal> X € guenstiger" auf der Karte.
   Kalibriert Dez 2026: echtes Paar (Tomtebo, Airbnb/Holidu) Abstand 0–3, verschiedene Haeuser >= 13.
   Ohne Zuschnitt (Airbnb 16:9, Holidu 3:2) lag das echte Paar bei 9 → Zuschnitt ist wichtig.
 - Tags: `app/tags.py` berechnet beim Anzeigen (keine DB-Spalte) farbige Chips aus Ausstattung,

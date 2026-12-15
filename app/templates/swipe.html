@@ -20,8 +20,10 @@
 {% else %}<div class="chips"><span>{{item.bedrooms or '?'}} Schlafzimmer</span></div>{% endif %}
 <p><b>{{item|price}}</b> <span class="mut">bei {{item.source}}{% if item._per_night %} · ≈ {{'%.0f'|format(item._per_night)}} €/Nacht{% endif %}{% if item.per_person %} · {{'%.0f'|format(item.per_person)}} €/Person/Nacht{% endif %}</span></p>
 {% if item.tags %}<div class="tags">{% for t, kind in item.tags %}<span class="{{kind}}">{{'⚠ ' if kind == 'warn'}}{{t}}</span>{% endfor %}</div>{% endif %}
-{% if item.others %}<div class="also">Gleiches Haus auch bei:
-{% for o in item.others %}<a href="{{o.url}}" target="_blank" rel="noopener">{{o.source}} – {{o|price}}</a>{% endfor %}</div>{% endif %}
+{% if item.prices %}<div class="cmp"><div class="mut">Gleiches Haus bei {{item.prices|length}} Portalen{{' – Preise unterschiedlich' if item.price_differs else (' – gleicher Preis' if item.prices|selectattr('diff','defined')|list else '')}}:</div>
+<table>{% for e in item.prices %}<tr class="{{'best' if e.best}}"><td><a href="{{e.url}}" target="_blank" rel="noopener">{{e.source}}</a>{{' (diese Karte)' if e.shown}}</td>
+<td>{{e.price}}{% if e.per_night %}<span class="mut"> · ≈ {{'%.0f'|format(e.per_night)}} €/Nacht</span>{% endif %}</td>
+<td>{% if e.best %}günstigster{% elif e.diff is defined %}{% if e.diff >= 1 %}+{{'{:,.0f}'.format(e.diff).replace(',', '.')}} € (+{{'%.0f'|format(e.pct)}} %){% else %}gleich{% endif %}{% elif not e.exact %}Richtwert{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}
 <p class="mut">{{item.description or ''}}</p>
 {% if item.long_description %}
 <div class="desc" id="desc">{{item.long_description}}</div>
