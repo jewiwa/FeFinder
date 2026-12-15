@@ -11,7 +11,7 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
 - `app/runner.py` – fuehrt alle Scraper fuer alle aktiven Etappen aus, protokolliert in `runs`
 - `app/scrapers/` – ein Modul pro Portal, Basisklasse `Scraper.search(leg) -> list[dict]`
   - `http.py` gemeinsamer Abruf mit Browser-User-Agent und 2 s Pause pro Request
-  - `airbnb.py`, `stugknuten.py`, `demo.py` (Testdaten, nur mit `ENABLE_DEMO=1`)
+  - `airbnb.py`, `stugknuten.py`, `holidu.py`, `demo.py` (Testdaten, nur mit `ENABLE_DEMO=1`)
 - Detailseiten: nach den Suchen laedt `runner._fetch_details` fuer neue/gemerkte Listings ohne
   Details (max. 250 pro Lauf) `Scraper.details(row)` → Spalten `images` (JSON-Liste) und `details`
   (JSON: description, facts, sleeping, amenities, location). Swipe-Karte zeigt Galerie mit allen Bildern.
@@ -64,7 +64,10 @@ Weitere Stopps der Schweden-Route folgen.
   (dict id → Angebot, ~19/Seite, `totalNumberOfOffers` ~328, `&page=2` liefert weitere). Felder: provider.id
   (VRBO, NOVASOL, LANDFOLK, AVANTIO_*, …), price.total/daily (EUR, fuer die Daten), usps (USP_PEOPLE,
   USP_BED_ROOM …), details.name, location.lat/lng, photos (12, Groessen t/m/l/hr), rating, internalLink
-  `/d/<id>`. Metasuche → deckt Novasol und FeWo-direkt/VRBO mit ab. Bester naechster Kandidat.
+  `/d/<id>`. Metasuche → deckt Novasol und FeWo-direkt/VRBO mit ab. Umgesetzt in `holidu.py`
+  (max. 8 Seiten, Filter wie Airbnb plus Personen). Detailseite `/d/<id>` → `apartment`: photos (~25),
+  details.description, rooms (Betten je Raum), amenitiesV2, isAvailable, cancellationPolicy.
+  `usps.USP_PETS_ALLOWED` widerspricht teils houseRules → nicht anzeigen.
 - **Novasol** direkt: Regionsseiten liefern 404 bzw. laden Treffer per JS; ueber Holidu abgedeckt.
 - **Interhome/Interchalet** (gleiche Gruppe), **HomeToGo**: Cloudflare "Just a moment" (403).
 - **VRBO**: 429. **Traum-Ferienwohnungen** (`__NEXT_DATA__`): Landingpage hat nur 8 Empfehlungen,
@@ -78,8 +81,7 @@ Weitere Stopps der Schweden-Route folgen.
 2. Erster echter Lauf auf Unraid, Fehler unter `/legs` ("Letzte Suchlaeufe") auswerten.
 3. Weitere Etappen/Route eintragen; Regionsfilter verallgemeinern (nicht nur Dalarna).
 4. Touch-Swipe auf dem Handy (aktuell Buttons + Pfeiltasten).
-5. Holidu-Scraper bauen (deckt Novasol/VRBO/Landfolk mit ab).
-6. Optional: Booking.com/Interhome per Headless-Browser (Playwright), Benachrichtigung bei neuen Treffern.
+5. Optional: Booking.com/Interhome per Headless-Browser (Playwright), Benachrichtigung bei neuen Treffern.
 
 ## Deployment
 Jeder Push auf `main` baut per GitHub Actions (`.github/workflows/docker.yml`) das Image
