@@ -1,7 +1,7 @@
 import base64, json, re
 from datetime import date
 from urllib.parse import quote, urlencode
-from .base import Scraper
+from .base import Scraper, html_to_text, unique
 from . import http
 
 def _nights(leg):
@@ -20,6 +20,10 @@ def _money(s):
     if not m:
         return None
     return float(m.group(0).replace(".", "").replace(" ", "").replace(" ", "").replace(",", "."))
+
+def img(url, w=1200):
+    """Airbnb-Bilder sind Originale (teils mehrere MB); muscache skaliert ueber im_w."""
+    return f"{url.split('?')[0]}?im_w={w}" if url else None
 
 def _find_results(o):
     if isinstance(o, dict):
@@ -79,13 +83,61 @@ def parse_page(html, leg):
             source="airbnb", external_id=lid,
             title=f"{it.get('title', '')} – {it.get('subtitle') or ''}".strip(" –"),
             url=f"https://www.airbnb.de/rooms/{lid}?check_in={leg['checkin']}&check_out={leg['checkout']}&adults={leg['guests']}",
-            image=pics[0]["picture"] if pics else None,
+            image=img(pics[0]["picture"]) if pics else None,
+            images=[img(p["picture"]) for p in pics if p.get("picture")],
             price_total=total, rating=rating, bedrooms=_bedrooms(it),
             description=(it.get("eyebrowLocation") or "") + (f" · {total/nights:.0f} €/Nacht" if total else ""),
             _per_night=(total / nights) if total else None,
         ))
     cursors = (block.get("paginationInfo") or {}).get("pageCursors") or []
     return out, cursors
+
+def _find_pdp(o):
+    """Sucht im eingebetteten JSON den Knoten mit pdpPresentation (Detailseite /rooms/<id>)."""
+    if isinstance(o, dict):
+        if isinstance(o.get("pdpPresentation"), dict):
+            return o["pdpPresentation"]
+        for v in o.values():
+            r = _find_pdp(v)
+            if r:
+                return r
+    elif isinstance(o, list):
+        for v in o:
+            r = _find_pdp(v)
+            if r:
+                return r
+
+def _ugc(o):
+    o = o or {}
+    return o.get("localizedStringWithTranslationPreference") or o.get("localizedString") or ""
+
+def parse_details(html):
+    """Detailseite: alle Fotos (heroMedia/mediaTour), lange Beschreibung, Eckdaten
+    ('12 Gaeste', '4 Schlafzimmer', ...), Schlafaufteilung und Ausstattung."""
+    m = re.search(r'<script id="data-deferred-state-0"[^>]*>(.*?)</script>', html, re.S)
+    if not m:
+        raise RuntimeError("Airbnb-Detail: kein data-deferred-state gefunden")
+    pp = _find_pdp(json.loads(m.group(1)))
+    if not pp:
+        raise RuntimeError("Airbnb-Detail: keine pdpPresentation im JSON")
+    uris = [((e.get("node") or {}).get("image") or {}).get("uri") for e in (pp.get("heroMedia") or {}).get("edges") or []]
+    for stop in (pp.get("mediaTour") or {}).get("stops") or []:
+        uris += [(it.get("image") or {}).get("uri") for it in stop.get("items") or []]
+    desc = (pp.get("descriptions") or {})
+    facts = (pp.get("overview") or {}).get("items") or []
+    sleeping = []
+    for stop in (pp.get("sleepingArrangements") or {}).get("stops") or []:
+        beds = ", ".join(x.get("text", "") for x in ((stop.get("description") or {}).get("descriptions") or []))
+        sleeping.append(f"{stop.get('name')}: {beds}" if beds else stop.get("name"))
+    amenities = [a["title"].replace("\xa0", " ") for g in (pp.get("amenities") or {}).get("seeAllAmenitiesGroups") or []
+                 for a in g.get("amenities") or [] if a.get("available") and a.get("title")]
+    bedrooms = next((int(m.group(1)) for f in facts if (m := re.match(r"(\d+)\s+Schlafzimmer", f))), None)
+    return dict(
+        images=[img(u) for u in unique(uris)],
+        description=html_to_text(_ugc(desc.get("longDescriptionHtml")) or _ugc(desc.get("shortDescriptionHtml"))),
+        facts=facts, sleeping=[x for x in sleeping if x], amenities=unique(amenities), bedrooms=bedrooms,
+        location=(pp.get("location") or {}).get("subtitle"),
+    )
 
 def in_dalarna(lat, lon):
     """Grobe Naeherung: Airbnb liefert bei 'Dalarna' auch Orte aus Nachbarregionen (z. B. Arvika
@@ -129,3 +181,6 @@ class AirbnbScraper(Scraper):
         if items and not ok:
             raise RuntimeError(f"Airbnb: {len(items)} Treffer, aber keiner passt zu Region, Preis und Schlafzimmern")
         return [{k: v for k, v in l.items() if not k.startswith("_")} for l in ok]
+
+    def details(self, row):
+        return parse_details(http.get(row["url"]))

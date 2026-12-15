@@ -1,10 +1,74 @@
 import json, re
-from .base import Scraper
+from .base import Scraper, html_to_text, unique
 from . import http
 
 BASE = "https://www.stugknuten.com"
 # Gebietsfilter: Stugknuten kennt Orte/Regionen per Slug (cities=...). Etappenort wird darauf abgebildet.
 SLUGS = {"dalarna": "dalarna"}
+
+# Ausstattungs-Schluessel der Detailseite -> deutsche Bezeichnung (unbekannte werden lesbar gemacht)
+AMENITIES = {
+    "broadband": "WLAN/Internet", "charging_station_electric_car": "Ladestation E-Auto",
+    "cooking_facilities": "Kochmöglichkeit", "cross_country_skiing": "Langlauf", "dishwasher": "Geschirrspüler",
+    "dogs_not_allowed": "Keine Hunde", "dogs_allowed": "Hunde erlaubt", "pets_allowed": "Haustiere erlaubt",
+    "downhill_skiing": "Abfahrtski", "drying_cabinet": "Trockenschrank", "fishing": "Angeln", "freezer": "Gefrierschrank",
+    "golf": "Golf", "hiking_trails": "Wanderwege", "microwave_oven": "Mikrowelle",
+    "mobile_telephone_coverage": "Handyempfang", "no_smoking_indoors": "Rauchen drinnen verboten",
+    "smoking_allowed": "Rauchen erlaubt", "open_fireplace": "Kamin", "outdoor_furniture": "Gartenmöbel",
+    "outdoor_place_terrace_etc": "Terrasse/Außenbereich", "refrigerator": "Kühlschrank",
+    "separate_bedrooms": "Separate Schlafzimmer", "shower": "Dusche", "snowmobile_driving": "Schneemobil",
+    "tv": "Fernseher", "washing_machine": "Waschmaschine", "wc": "WC", "sauna": "Sauna", "pool": "Pool",
+    "boat": "Boot", "canoe": "Kanu", "beach": "Strand in der Nähe", "lake": "See in der Nähe",
+    "barbecue": "Grill", "grill": "Grill", "outhouse_toilet": "Plumpsklo", "wood_stove": "Holzofen",
+    "electric_heating": "Elektroheizung", "bathtub": "Badewanne", "hot_tub": "Whirlpool", "jacuzzi": "Whirlpool",
+    "bed_linen_included": "Bettwäsche inklusive", "final_cleaning_included": "Endreinigung inklusive",
+    "child_friendly": "Kinderfreundlich", "high_chair": "Hochstuhl", "cot": "Kinderbett", "parking": "Parkplatz",
+    "swimming": "Baden", "playground": "Spielplatz", "bicycles": "Fahrräder", "sea_view": "Meerblick",
+    "lake_view": "Seeblick", "running_water": "Fließendes Wasser", "electricity": "Strom", "coffee_maker": "Kaffeemaschine",
+}
+RENT_TYPES = {"ENTIRE_HOME": "Ganzes Haus", "PART_OF_HOME": "Teil eines Hauses", "ROOM": "Zimmer"}
+
+def img(url, w=1200, h=900):
+    """Stugknuten liefert Originale (bis 9000 px); /img/ skaliert ueber w/h/fit."""
+    return f"{url.split('?')[0]}?w={w}&h={h}&fit=max" if url else None
+
+def _num(x):
+    return f"{x:,.0f}".replace(",", ".")
+
+def parse_details(html):
+    """Detailseite /en/holiday-home/<id>: pageProps.cottage mit allen Bildern, Beschreibung,
+    Betten, Flaeche, Ausstattung und Preisspanne."""
+    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
+    if not m:
+        raise RuntimeError("Stugknuten-Detail: kein __NEXT_DATA__ gefunden")
+    props = json.loads(m.group(1))["props"]
+    c = ((props.get("initialProps") or {}).get("pageProps") or {}).get("cottage") \
+        or ((props.get("pageProps") or {}).get("cottage"))
+    if not c:
+        raise RuntimeError("Stugknuten-Detail: kein cottage im JSON")
+    facts = []
+    if c.get("rent_out_type"):
+        facts.append(RENT_TYPES.get(c["rent_out_type"], c["rent_out_type"]))
+    if c.get("beds"):
+        facts.append(f"{c['beds']} Betten" + (f" (+{c['extra_beds']} Zustellbetten)" if c.get("extra_beds") else ""))
+    if c.get("area"):
+        facts.append(f"{c['area']} m²")
+    lo, hi = c.get("price_low_week"), c.get("price_high_week")
+    if lo:
+        facts.append(f"{_num(lo)}–{_num(hi)} SEK/Woche" if hi and hi != lo else f"{_num(lo)} SEK/Woche")
+    amen = []
+    for a in c.get("amenities") or []:
+        k = a.get("key") or ""
+        label = AMENITIES.get(k, k.replace("_", " ").capitalize())
+        note = a.get("comment_de") or a.get("comment_en") or a.get("comment_sv")
+        ok = note and "http" not in note and len(note) <= 40   # lange Notizen/Links nur auf der Detailseite
+        amen.append(f"{label} ({note})" if ok else label)
+    return dict(
+        images=[img(i.get("url")) for i in c.get("images") or [] if i.get("url")],
+        description=html_to_text(c.get("description")),
+        facts=facts, sleeping=[], amenities=unique(amen), bedrooms=None,
+        location=", ".join([x["name"] for x in c.get("cities") or [] if x.get("type") == "CITY"][:3]) or None,
+    )
 
 def parse_page(html):
     m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
@@ -19,7 +83,8 @@ def to_listing(r):
     return dict(
         source="stugknuten", external_id=str(r["id"]),
         title=r.get("title"), url=f"{BASE}/en/holiday-home/{r['id']}",
-        image=imgs[0]["url"] if imgs else None,
+        image=img(imgs[0]["url"]) if imgs else None,
+        images=[img(i["url"]) for i in imgs if i.get("url")],
         price_total=r.get("price_low_week"), currency="SEK",
         rating=r.get("reviews_avg") or None, bedrooms=None,
         description=(f"{r['beds']} Betten · " if r.get("beds") else "")
@@ -54,3 +119,6 @@ class StugknutenScraper(Scraper):
             if page * limit >= total or not rows:
                 break
         return out
+
+    def details(self, row):
+        return parse_details(http.get(f"{BASE}/en/holiday-home/{row['external_id']}"))

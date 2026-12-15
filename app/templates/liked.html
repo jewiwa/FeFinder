@@ -1,5 +1,7 @@
 {% extends "base.html" %}{% block c %}<h2>Favoriten</h2>
-{% for r in rows %}<div class="card" style="margin-bottom:12px"><div class="b"><b>{{r.title}}</b>
+{% for r in rows %}<div class="card" style="margin-bottom:12px">{% if r.image %}<img src="{{r.image}}" alt="" style="width:100%;height:180px;object-fit:cover;display:block">{% endif %}
+<div class="b"><b>{{r.title}}</b>
 <div class="mut">{{r.leg_name}} · {{r.source}} · {{r|price}}</div>
-<a href="{{r.url}}" target="_blank" rel="noopener">Öffnen</a></div></div>{% else %}<p>Noch keine Favoriten.</p>{% endfor %}
+{% if r.facts %}<div class="chips small">{% for f in r.facts %}<span>{{f}}</span>{% endfor %}</div>{% endif %}
+<a href="{{r.url}}" target="_blank" rel="noopener">Öffnen</a> · {{r.images|length}} Bilder</div></div>{% else %}<p>Noch keine Favoriten.</p>{% endfor %}
 {% endblock %}

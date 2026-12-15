@@ -1,6 +1,7 @@
 import logging, threading
 from . import db
 from .scrapers import SCRAPERS
+from .scrapers.base import Scraper
 
 log = logging.getLogger("runner")
 
@@ -17,6 +18,8 @@ def run_all():
     finally:
         status.update(running=False, step="")
         _lock.release()
+
+MAX_DETAILS = 250   # Detailseiten pro Lauf (je 2 s Pause); Rest folgt beim naechsten Lauf
 
 def _run():
     with db.conn() as c:
@@ -38,3 +41,34 @@ def _run():
             with db.conn() as c:
                 c.execute("INSERT INTO runs(source,leg_id,found,new,error) VALUES(?,?,?,?,?)",
                           (s.name, leg["id"], found, new, err))
+    _fetch_details()
+
+def _fetch_details():
+    """Fuer neue und gemerkte Listings ohne Details die Detailseite laden (alle Bilder, Beschreibung,
+    Eckdaten). Abgelehnte werden nie mehr angezeigt und deshalb uebersprungen."""
+    by_name = {s.name: s for s in SCRAPERS}
+    with db.conn() as c:
+        rows = [dict(r) for r in c.execute(
+            "SELECT * FROM listings WHERE details IS NULL AND status!='rejected' ORDER BY status='liked' DESC, rating DESC")]
+    has_details = {n for n, s in by_name.items() if type(s).details is not Scraper.details}
+    rows = [r for r in rows if r["source"] in has_details][:MAX_DETAILS]
+    stats = {}   # source -> [versucht, ok, erster Fehler]
+    for i, r in enumerate(rows, 1):
+        st = stats.setdefault(r["source"], [0, 0, None])
+        st[0] += 1
+        status["step"] = f"Details {i}/{len(rows)} ({r['source']})"
+        try:
+            d = by_name[r["source"]].details(r)
+            if d:
+                with db.conn() as c:
+                    db.save_details(c, r["id"], d)
+                st[1] += 1
+        except Exception as e:
+            st[2] = st[2] or f"{r['external_id']}: {e}"
+            log.warning("Details %s/%s fehlgeschlagen: %s", r["source"], r["external_id"], e)
+    with db.conn() as c:
+        for src, (tried, ok, err) in stats.items():
+            if err:
+                err = f"{tried - ok} von {tried} Detailseiten fehlgeschlagen, z. B. {err}"
+            c.execute("INSERT INTO runs(source,leg_id,found,new,error) VALUES(?,?,?,?,?)",
+                      (f"{src} (Details)", None, tried, ok, err))

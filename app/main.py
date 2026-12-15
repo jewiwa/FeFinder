@@ -1,4 +1,4 @@
-import os
+import os, json
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from fastapi import FastAPI, Request, Form
@@ -23,6 +23,18 @@ def price_text(item):
     return f"{num(p)} € gesamt"
 
 templates.env.filters["price"] = price_text
+
+def enrich(row):
+    """Listing fuer die Anzeige: Bilderliste und Details (JSON-Spalten) auspacken."""
+    if not row:
+        return None
+    item = dict(row)
+    det = json.loads(item.get("details") or "{}")
+    imgs = json.loads(item.get("images") or "[]") or ([item["image"]] if item.get("image") else [])
+    item.update(images=imgs, facts=det.get("facts") or [], long_description=det.get("description") or "",
+                sleeping=det.get("sleeping") or [], amenities=det.get("amenities") or [],
+                location=det.get("location"), has_details=bool(det))
+    return item
 
 def next_scan():
     """Naechster Lauf = letzter Lauf + Intervall. Steht in der DB und uebersteht so Neustarts und
@@ -53,7 +65,7 @@ def index(request: Request, leg: int | None = None):
         nxt = c.execute("SELECT * FROM listings WHERE leg_id=? AND status='new' ORDER BY rating DESC LIMIT 1",
                         (cur,)).fetchone() if cur else None
         left = c.execute("SELECT COUNT(*) n FROM listings WHERE leg_id=? AND status='new'", (cur,)).fetchone()["n"] if cur else 0
-    return templates.TemplateResponse(request, "swipe.html", dict(legs=legs, cur=cur, item=nxt, left=left))
+    return templates.TemplateResponse(request, "swipe.html", dict(legs=legs, cur=cur, item=enrich(nxt), left=left))
 
 @app.post("/swipe/{lid}")
 def swipe(lid: int, verdict: str = Form(...)):
@@ -67,7 +79,7 @@ def swipe(lid: int, verdict: str = Form(...)):
 @app.get("/liked")
 def liked(request: Request):
     with db.conn() as c:
-        rows = [dict(r) for r in c.execute(
+        rows = [enrich(r) for r in c.execute(
             "SELECT l.*, g.name leg_name FROM listings l JOIN legs g ON g.id=l.leg_id WHERE status='liked' ORDER BY g.checkin")]
     return templates.TemplateResponse(request, "liked.html", dict(rows=rows))
 

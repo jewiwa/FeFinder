@@ -2,16 +2,37 @@
 {% if not legs %}<p>Noch keine Etappe angelegt. <a href="/legs">Jetzt anlegen</a></p>{% else %}
 <div class="tabs">{% for l in legs %}<a href="/?leg={{l.id}}" class="{{'on' if l.id==cur}}">{{l.name}}</a>{% endfor %}</div>
 {% if item %}
-<div class="card">{% if item.image %}<img src="{{item.image}}" alt="">{% endif %}
+<div class="card">
+{% if item.images %}
+<div class="gal" id="gal">
+  <div class="strip">{% for src in item.images %}<img src="{{src}}" alt="Bild {{loop.index}}" {{'loading=lazy' if loop.index > 2}}>{% endfor %}</div>
+  {% if item.images|length > 1 %}
+  <button type="button" class="nav prev" aria-label="Vorheriges Bild">‹</button>
+  <button type="button" class="nav next" aria-label="Nächstes Bild">›</button>
+  {% endif %}
+  <span class="cnt"><span id="gi">1</span> / {{item.images|length}}</span>
+  <button type="button" class="nav close" aria-label="Schließen">✕</button>
+</div>
+{% endif %}
 <div class="b"><b>{{item.title}}</b>
-<div class="mut">{{item.source}} · {{item.bedrooms or '?'}} Schlafzimmer · ★ {{item.rating or '–'}}</div>
+<div class="mut">{{item.location or ''}}{{' · ' if item.location}}{{item.source}} · ★ {{item.rating or '–'}}</div>
+{% if item.facts %}<div class="chips">{% for f in item.facts %}<span>{{f}}</span>{% endfor %}</div>
+{% else %}<div class="chips"><span>{{item.bedrooms or '?'}} Schlafzimmer</span></div>{% endif %}
 <p><b>{{item|price}}</b></p>
 <p class="mut">{{item.description or ''}}</p>
-<a href="{{item.url}}" target="_blank" rel="noopener">Beim Anbieter ansehen</a></div></div>
+{% if item.long_description %}
+<div class="desc" id="desc">{{item.long_description}}</div>
+<button type="button" class="more" id="more" hidden>Mehr lesen</button>
+{% endif %}
+{% if item.sleeping %}<h4>Schlafaufteilung</h4><ul class="sleep">{% for s in item.sleeping %}<li>{{s}}</li>{% endfor %}</ul>{% endif %}
+{% if item.amenities %}<details><summary>Ausstattung ({{item.amenities|length}})</summary>
+<div class="chips small">{% for a in item.amenities %}<span>{{a}}</span>{% endfor %}</div></details>{% endif %}
+{% if not item.has_details %}<p class="mut">Alle Bilder und die ausführliche Beschreibung werden beim nächsten Suchlauf geladen.</p>{% endif %}
+<p><a href="{{item.url}}" target="_blank" rel="noopener">Beim Anbieter ansehen</a></p></div></div>
 <div class="row">
 <form id="no" method="post" action="/swipe/{{item.id}}"><input type="hidden" name="verdict" value="rejected"><button class="n">✕ Nein</button></form>
 <form id="yes" method="post" action="/swipe/{{item.id}}"><input type="hidden" name="verdict" value="liked"><button class="y">♥ Gefällt</button></form>
-</div><p class="mut">Noch {{left}} offen · Pfeiltasten ← →</p>
+</div><p class="mut">Noch {{left}} offen · Pfeiltasten ← → · Bild antippen für Vollbild</p>
 {% else %}<p>Nichts Neues für diese Etappe. Die nächste Suche läuft automatisch.</p>
 <form method="post" action="/scan"><button style="background:var(--ac)">Jetzt suchen</button></form>{% endif %}
 {% endif %}{% endblock %}

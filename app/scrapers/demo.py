@@ -14,6 +14,20 @@ class DemoScraper(Scraper):
                 source=self.name, external_id=f"{leg['id']}-{n}",
                 title=f"Rotes Holzhaus am See #{n} bei {leg['location']}",
                 url="https://example.com/demo", image=f"https://picsum.photos/seed/{leg['id']}{n}/800/500",
+                images=[f"https://picsum.photos/seed/{leg['id']}{n}-{k}/800/500" for k in range(3)],
                 price_total=rnd.randint(900, 2400), rating=round(rnd.uniform(4.3, 5.0), 2),
                 bedrooms=rnd.randint(2, 4), description="Demo-Eintrag zum Testen der Oberfläche."))
         return out
+
+    def details(self, row):
+        rnd = random.Random(row["external_id"])
+        beds = rnd.randint(4, 9)
+        return dict(
+            images=[f"https://picsum.photos/seed/{row['external_id']}-{k}/800/500" for k in range(rnd.randint(8, 25))],
+            description="Gemütliches Falunrotes Holzhaus direkt am See mit eigenem Steg.\n\n"
+                        "Das Haus: großer Wohnraum mit Kamin, offene Küche, Sauna im Nebengebäude.\n"
+                        "Ruderboot und Kanu inklusive. Einkaufen 8 km.",
+            facts=[f"{beds + 1} Gäste", f"{row['bedrooms'] or 3} Schlafzimmer", f"{beds} Betten", "1 Badezimmer", "95 m²"],
+            sleeping=["Schlafzimmer 1: 1 Doppelbett", "Schlafzimmer 2: 2 Einzelbetten", "Dachboden: 1 Etagenbett"],
+            amenities=["Sauna", "Kamin", "Ruderboot", "WLAN", "Geschirrspüler", "Waschmaschine", "Grill", "Seezugang"],
+            bedrooms=row["bedrooms"], location="Dalarna, Schweden")

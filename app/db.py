@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS listings (
   title TEXT, url TEXT, image TEXT,
   price_total REAL, currency TEXT DEFAULT 'EUR',
   rating REAL, bedrooms INTEGER, description TEXT,
+  images TEXT,                 -- JSON-Liste aller Bild-URLs (aus Suche, spaeter von der Detailseite)
+  details TEXT,                -- JSON von der Detailseite: description, facts, sleeping, amenities
   first_seen TEXT DEFAULT CURRENT_TIMESTAMP,
   last_seen TEXT DEFAULT CURRENT_TIMESTAMP,
   status TEXT DEFAULT 'new',   -- new | liked | rejected
@@ -54,9 +56,16 @@ SEED_LEGS = [
          checkout="2027-08-08", guests=5, min_bedrooms=2, max_price_per_night=180),
 ]
 
+MIGRATIONS = {"images": "ALTER TABLE listings ADD COLUMN images TEXT",
+              "details": "ALTER TABLE listings ADD COLUMN details TEXT"}
+
 def init():
     with conn() as c:
         c.executescript(SCHEMA)
+        cols = {r["name"] for r in c.execute("PRAGMA table_info(listings)")}
+        for col, sql in MIGRATIONS.items():
+            if col not in cols:
+                c.execute(sql)
         if c.execute("SELECT COUNT(*) FROM legs").fetchone()[0] == 0:
             for l in SEED_LEGS:
                 c.execute("""INSERT INTO legs(name,location,checkin,checkout,guests,min_bedrooms,max_price_per_night)
@@ -71,9 +80,20 @@ def upsert_listing(c, leg_id, l):
         c.execute("UPDATE listings SET last_seen=CURRENT_TIMESTAMP, price_total=?, url=?, description=? WHERE id=?",
                   (l.get("price_total"), l.get("url"), l.get("description"), row["id"]))
         return False
+    imgs = l.get("images") or ([l["image"]] if l.get("image") else [])
     c.execute("""INSERT INTO listings(leg_id,source,external_id,title,url,image,price_total,currency,
-                 rating,bedrooms,description) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
-              (leg_id, l["source"], l["external_id"], l.get("title"), l.get("url"), l.get("image"),
+                 rating,bedrooms,description,images) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+              (leg_id, l["source"], l["external_id"], l.get("title"), l.get("url"), imgs[0] if imgs else None,
                l.get("price_total"), l.get("currency", "EUR"), l.get("rating"), l.get("bedrooms"),
-               l.get("description")))
+               l.get("description"), json.dumps(imgs)))
     return True
+
+def save_details(c, listing_id, d):
+    """Ergebnis der Detailseite speichern. Bilder ersetzen die (wenigen) Bilder aus der Suche.
+    Status bleibt wie er ist."""
+    imgs = d.pop("images", None)
+    if imgs:
+        c.execute("UPDATE listings SET images=?, image=? WHERE id=?", (json.dumps(imgs), imgs[0], listing_id))
+    if d.get("bedrooms"):
+        c.execute("UPDATE listings SET bedrooms=? WHERE id=?", (d["bedrooms"], listing_id))
+    c.execute("UPDATE listings SET details=? WHERE id=?", (json.dumps(d, ensure_ascii=False), listing_id))
