@@ -186,3 +186,23 @@ class AirbnbScraper(Scraper):
 
     def details(self, row):
         return parse_details(http.get(row["url"]))
+
+    def availability(self, row, windows, guests):
+        """Die Detailseite verraet ohne JavaScript nichts ueber freie Tage. Die Suche mit Daten zeigt aber
+        nur buchbare Haeuser → Kartensuche in einem kleinen Ausschnitt um das Haus. Taucht es auf: frei.
+        Getestet Dez 2026: August 2027 frei, Weihnachten 2026 (ausgebucht) nicht in der Liste."""
+        if row.get("lat") is None:
+            return None
+        return [self._in_box(row, ci, co, guests) for ci, co in windows]
+
+    def _in_box(self, row, ci, co, guests):
+        for d in (0.01, 0.003):   # Ausschnitt ca. 2 x 2 km, bei voller Seite enger
+            q = dict(checkin=ci, checkout=co, adults=guests, search_by_map="true", search_type="user_map_move",
+                     ne_lat=row["lat"] + d, ne_lng=row["lon"] + 2 * d, sw_lat=row["lat"] - d, sw_lng=row["lon"] - 2 * d)
+            got, _ = parse_page(http.get("https://www.airbnb.de/s/homes?" + urlencode(q)),
+                                dict(checkin=ci, checkout=co, guests=guests))
+            if row["external_id"] in {g["external_id"] for g in got}:
+                return True
+            if len(got) < 18:   # Seite nicht voll → wirklich nicht dabei
+                return False
+        return None

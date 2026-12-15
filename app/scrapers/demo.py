@@ -32,3 +32,8 @@ class DemoScraper(Scraper):
             sleeping=["Schlafzimmer 1: 1 Doppelbett", "Schlafzimmer 2: 2 Einzelbetten", "Dachboden: 1 Etagenbett"],
             amenities=["Sauna", "Kamin", "Ruderboot", "WLAN", "Geschirrspüler", "Waschmaschine", "Grill", "Seezugang"],
             bedrooms=row["bedrooms"], location="Dalarna, Schweden")
+
+    def availability(self, row, windows, guests):
+        rnd = random.Random(row["external_id"] + "frei")
+        p = rnd.choice([0.2, 0.5, 0.9])   # Anteil belegter Wochen
+        return [rnd.random() > p for _ in windows]

@@ -46,6 +46,17 @@ h4{margin:14px 0 4px;font-size:15px}.sleep{margin:0;padding-left:20px;font-size:
 .cmp td{padding:5px 6px;border-top:1px solid #8883}.cmp td:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
 .cmp tr.best td{background:#2e7d4f1a}.cmp tr.best td:last-child{color:var(--ok);font-weight:600}
 @media(prefers-color-scheme:dark){.cmp tr.best td:last-child{color:#7fd4a0}}
+.cmp tr.gone td{color:var(--mut)}.cmp tr.gone td:first-child a{text-decoration:line-through;text-decoration-color:var(--no)}
+.cmp .gone{color:var(--no);font-weight:600}
+/* Vergebene Favoriten: alles grau, nur Stempel und Durchstreichung rot */
+.fav{position:relative}
+.fav.taken img,.fav.taken .b>*:not(.ttl):not(.takenform){filter:grayscale(1);opacity:.45}
+.fav.taken .ttl{color:var(--mut);text-decoration:line-through;text-decoration-color:var(--no);text-decoration-thickness:3px}
+.gonestamp{position:absolute;top:60px;left:50%;z-index:2;transform:translateX(-50%) rotate(-10deg);padding:6px 18px;
+  border:4px solid var(--no);border-radius:12px;color:var(--no);background:#fffe;font:800 28px system-ui,sans-serif;
+  letter-spacing:2px;text-transform:uppercase}
+.takenform{margin-top:10px;font-size:14px}.takenform button{width:auto;padding:6px 12px;font-size:14px;background:var(--bg);
+  color:var(--ac);border:1px solid #8886;border-radius:999px}
 .also{margin:6px 0 10px;font-size:14px;color:var(--mut)}
 .also a{display:inline-block;margin:4px 8px 0 0;padding:4px 10px;border-radius:999px;background:var(--bg);border:1px solid #8884;color:var(--ac);text-decoration:none}
 details{margin:12px 0}summary{cursor:pointer;color:var(--ac)}

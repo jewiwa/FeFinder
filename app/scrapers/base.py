@@ -15,6 +15,11 @@ class Scraper:
     def details(self, row: dict) -> dict | None:
         return None
 
+    def availability(self, row: dict, windows: list[tuple[str, str]], guests: int) -> list[bool | None] | None:
+        """Ist das Haus in den Zeitraeumen (checkin, checkout) buchbar? Je Zeitraum True/False/None
+        (unbekannt). None insgesamt = Portal kann das nicht pruefen. Siehe app/availability.py."""
+        return None
+
 def html_to_text(s):
     """Beschreibungs-HTML der Portale (<br />, <b>…) in reinen Text mit Zeilenumbruechen."""
     if not s:

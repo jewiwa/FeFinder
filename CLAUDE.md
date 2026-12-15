@@ -46,6 +46,17 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   max. 120 px), mit Stempel und Wegfliegen; `touch-action: pan-y`, Richtung wird nach 10 px festgelegt, damit
   vertikales Scrollen bleibt. Galerie, Karte, Links und Tabellen wischen nicht. Buttons kleben unten
   (`.row.stick`), Pfeiltasten und Buttons nutzen dieselbe Animation (`swipeOut`).
+- Verfuegbarkeit der Favoriten: `app/availability.py` laeuft bei jedem Lauf zuletzt, fuer gemerkte Haeuser
+  und ihre Duplikate (max. 60 pro Lauf). `Scraper.availability(row, windows, guests)` → je Zeitraum
+  True/False/None; Zeitraeume = Etappe + 8 Nachbarwochen (±1–4 Wochen, gleicher Wochentag).
+  Airbnb: Kartensuche mit Daten in ±0,01° um das Haus (Detailseite zeigt ohne JS keine Verfuegbarkeit;
+  die interne Kalender-API wird bewusst nicht genutzt). Holidu: Detailseite mit Daten → `apartment.isAvailable`.
+  Stugknuten: Detail-`calendar`, 1 = frei, 2/5 = nicht buchbar; belegt nur, wenn im Umkreis von 3 Wochen
+  ein freier Tag liegt (sonst Kalender noch zu → unbekannt; Kalender hat Luecken). Spalte `avail` (JSON free,
+  known, booked, busy, checked), Spalte `taken` = Hand-Korrektur (1/0/NULL) auf /liked.
+  Haus "vergeben" = bei diesem Portal nicht buchbar und bei keinem Duplikat frei (Hand: immer) → Favoriten
+  unten, grau, Titel rot durchgestrichen, Stempel "Vergeben"; Preistabelle zeigt vergebene Portale rot.
+  >= 75 % der bekannten Nachbarwochen (mind. 4) belegt → Tag "Fast ausgebucht". Live getestet Dez 2026.
 - `diagnose.py` – Standalone-Skript (nur stdlib), speichert Roh-Antworten der Portale
 - Scheduler: APScheduler im Prozess, Intervall `SCAN_INTERVAL_HOURS` (Standard 84),
   gerechnet ab dem letzten Lauf in `runs` (uebersteht Neustarts); manuell ueber "Jetzt suchen"

@@ -1,4 +1,5 @@
 import json, re
+from datetime import date, timedelta
 from .base import Scraper, html_to_text, unique
 from . import http
 
@@ -35,15 +36,18 @@ def img(url, w=1200, h=900):
 def _num(x):
     return f"{x:,.0f}".replace(",", ".")
 
-def parse_details(html):
-    """Detailseite /en/holiday-home/<id>: pageProps.cottage mit allen Bildern, Beschreibung,
-    Betten, Flaeche, Ausstattung und Preisspanne."""
+def _cottage(html):
     m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
     if not m:
         raise RuntimeError("Stugknuten-Detail: kein __NEXT_DATA__ gefunden")
     props = json.loads(m.group(1))["props"]
-    c = ((props.get("initialProps") or {}).get("pageProps") or {}).get("cottage") \
+    return ((props.get("initialProps") or {}).get("pageProps") or {}).get("cottage") \
         or ((props.get("pageProps") or {}).get("cottage"))
+
+def parse_details(html):
+    """Detailseite /en/holiday-home/<id>: pageProps.cottage mit allen Bildern, Beschreibung,
+    Betten, Flaeche, Ausstattung und Preisspanne."""
+    c = _cottage(html)
     if not c:
         raise RuntimeError("Stugknuten-Detail: kein cottage im JSON")
     facts = []
@@ -124,3 +128,26 @@ class StugknutenScraper(Scraper):
 
     def details(self, row):
         return parse_details(http.get(f"{BASE}/en/holiday-home/{row['external_id']}"))
+
+    def availability(self, row, windows, guests):
+        html = http.get(f"{BASE}/en/holiday-home/{row['external_id']}")
+        cal = (_cottage(html) or {}).get("calendar") or []
+        return calendar_windows({c["date"]: c["state"] for c in cal if c.get("date")}, windows)
+
+def calendar_windows(days, windows):
+    """Kalender (Datum → state) fuer Zeitraeume auswerten. state 1 = frei; 2 und 5 = nicht buchbar
+    (Dez 2026 beobachtet: 5 in Wochenbloecken = belegt, 2 und 5 auch fuer noch nicht freigegebene Monate).
+    Deshalb: alles 1 → frei. Nicht frei zaehlt nur als belegt, wenn in den 3 Wochen rundherum
+    mindestens ein freier Tag liegt (Kalender also offen); sonst unbekannt."""
+    out = []
+    for ci, co in windows:
+        a, b = date.fromisoformat(ci), date.fromisoformat(co)
+        nights = [(a + timedelta(d)).isoformat() for d in range((b - a).days)]
+        if any(d not in days for d in nights):
+            out.append(None)
+        elif all(days[d] == 1 for d in nights):
+            out.append(True)
+        else:
+            near = [(a + timedelta(d)).isoformat() for d in range(-21, (b - a).days + 21)]
+            out.append(False if any(days.get(d) == 1 for d in near) else None)
+    return out

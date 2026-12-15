@@ -1,5 +1,5 @@
 import logging, threading
-from . import db, dedupe, geo
+from . import db, dedupe, geo, availability
 from .scrapers import SCRAPERS
 from .scrapers.base import Scraper
 
@@ -44,6 +44,7 @@ def _run():
     _fetch_details()
     _dedupe()
     _geo()
+    _availability()
 
 def _dedupe():
     err = None
@@ -68,6 +69,18 @@ def _geo():
         with db.conn() as c:
             c.execute("INSERT INTO runs(source,leg_id,found,new,error) VALUES(?,?,?,?,?)",
                       ("OpenStreetMap", None, tried, ok, err))
+
+def _availability():
+    """Favoriten: noch frei im Etappenzeitraum? Wie voll sind die Wochen drumherum?"""
+    try:
+        checked, taken, err = availability.run(status)
+    except Exception as e:
+        checked, taken, err = 0, 0, str(e)
+        log.warning("Verfuegbarkeitspruefung fehlgeschlagen: %s", e)
+    if checked or err:
+        with db.conn() as c:
+            c.execute("INSERT INTO runs(source,leg_id,found,new,error) VALUES(?,?,?,?,?)",
+                      ("Verfügbarkeit", None, checked, taken, err))
 
 def _fetch_details():
     """Fuer neue und gemerkte Listings ohne Details die Detailseite laden (alle Bilder, Beschreibung,

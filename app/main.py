@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from apscheduler.schedulers.background import BackgroundScheduler
 from datetime import date
-from . import db, runner, tags
+from . import db, runner, tags, availability
 from .scrapers.stugknuten import StugknutenScraper
 
 HOURS = int(os.environ.get("SCAN_INTERVAL_HOURS", "84"))
@@ -52,6 +52,7 @@ def enrich(row, leg=None, cut=None):
                 location=det.get("location"), has_details=bool(det),
                 exact_location=det.get("exact_location", False), portal_tags=det.get("portal_tags") or [],
                 geo=json.loads(item.get("geo") or "null"))
+    item["is_taken"], item["avail"] = availability.state(item)
     if leg:
         item["_per_night"] = tags.per_night(item, nights(leg))
         if item["_per_night"] and leg.get("guests"):
@@ -100,7 +101,23 @@ def index(request: Request, leg: int | None = None):
 def alternatives(c, lid):
     """Dasselbe Haus bei anderen Portalen (fuer Preisvergleich und Links)."""
     return [dict(r) for r in c.execute(
-        "SELECT id,source,url,price_total,currency FROM listings WHERE dup_of=? ORDER BY price_total", (lid,))]
+        "SELECT id,source,url,price_total,currency,avail,taken FROM listings WHERE dup_of=? ORDER BY price_total", (lid,))]
+
+def avail_tags(item, others):
+    """Vergeben/fast ausgebucht. Das Haus gilt als vergeben, wenn es bei diesem Portal nicht mehr buchbar ist
+    und bei keinem anderen Portal als frei gemeldet wird. "Vergeben" von Hand gilt immer fuers ganze Haus."""
+    free_elsewhere = [o["source"] for o in others
+                      if not availability.state(o)[0] and ((availability.state(o)[1] or {}).get("free") or o.get("taken") == 0)]
+    item["house_taken"] = item["is_taken"] and (item.get("taken") == 1 or not free_elsewhere)
+    a, add = item.get("avail"), item["tags"].insert
+    if item["house_taken"]:
+        pass   # Favoriten-Seite zeigt Stempel "Vergeben" statt Tag
+    elif item["is_taken"]:
+        add(0, (f"Hier vergeben, frei bei {', '.join(free_elsewhere)}", "warn"))
+    elif a and a.get("free") and a.get("busy"):
+        add(0, (f"Fast ausgebucht: {a['booked']} von {a['known']} Nachbarwochen belegt", "warn"))
+    elif a and a.get("free"):
+        item["tags"].append((f"Noch frei (geprüft {a['checked'][8:10]}.{a['checked'][5:7]}.)", "good"))
 
 def price_compare(item, others, leg):
     """Preise desselben Hauses bei allen Portalen vergleichen. item["prices"]: Liste nach Preis pro Nacht,
@@ -108,6 +125,7 @@ def price_compare(item, others, leg):
     Stugknuten liefert nur einen Ab-Preis pro Woche und wird als Richtwert gezeigt.
     Ist ein anderes Portal deutlich guenstiger, kommt ein Tag dazu."""
     item["others"] = others
+    avail_tags(item, others)
     if not others:
         return
     n = nights(leg) if leg else 7
@@ -115,13 +133,14 @@ def price_compare(item, others, leg):
     for o in [item, *others]:
         pn = tags.per_night(o, n)
         entries.append(dict(source=o["source"], url=o["url"], price=price_text(o), per_night=pn,
-                            total=pn * n if pn else None, exact=o.get("currency") != "SEK", shown=o is item))
+                            total=pn * n if pn else None, exact=o.get("currency") != "SEK", shown=o is item,
+                            taken=availability.state(o)[0]))
     entries.sort(key=lambda e: (not e["exact"], e["per_night"] is None, e["per_night"] or 0))
-    exact = [e for e in entries if e["exact"] and e["total"]]
+    exact = [e for e in entries if e["exact"] and e["total"] and not e["taken"]]   # Vergebene zaehlen nicht
     best = exact[0] if exact else None
     for e in entries:
         e["best"] = e is best and len(exact) > 1
-        if best and e is not best and e["exact"] and e["total"]:
+        if best and e is not best and e["exact"] and e["total"] and not e["taken"]:
             e["diff"] = e["total"] - best["total"]
             e["pct"] = 100 * e["diff"] / best["total"]
     item["prices"] = entries
@@ -155,7 +174,16 @@ def liked(request: Request):
             "WHERE l.status='liked' AND (l.dup_of IS NULL OR m.status IS NOT 'liked') ORDER BY g.checkin")]
         for r in rows:
             price_compare(r, alternatives(c, r["id"]), ctx[r["leg_id"]][0])
+        rows.sort(key=lambda r: r["house_taken"])   # Vergebene nach unten, sonst Reihenfolge wie bisher
     return templates.TemplateResponse(request, "liked.html", dict(rows=rows))
+
+@app.post("/taken/{lid}")
+def set_taken(lid: int, value: str = Form(...)):
+    """Hand-Korrektur fuer "vergeben": 1 = vergeben, 0 = doch frei, auto = automatische Pruefung."""
+    v = {"1": 1, "0": 0}.get(value)
+    with db.conn() as c:
+        c.execute("UPDATE listings SET taken=? WHERE id=?", (v, lid))
+    return RedirectResponse(f"/liked#l{lid}", 303)
 
 @app.get("/legs")
 def legs_page(request: Request):

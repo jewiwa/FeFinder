@@ -1,0 +1,4 @@
+{% if item.prices %}<div class="cmp"><div class="mut">Gleiches Haus bei {{item.prices|length}} Portalen{{' – Preise unterschiedlich' if item.price_differs else (' – gleicher Preis' if item.prices|selectattr('diff','defined')|list else '')}}:</div>
+<table>{% for e in item.prices %}<tr class="{{'best' if e.best and not e.taken}}{{' gone' if e.taken}}"><td><a href="{{e.url}}" target="_blank" rel="noopener">{{e.source}}</a>{{' (diese Karte)' if e.shown}}</td>
+<td>{{e.price}}{% if e.per_night %}<span class="mut"> · ≈ {{'%.0f'|format(e.per_night)}} €/Nacht</span>{% endif %}</td>
+<td>{% if e.taken %}<span class="gone">vergeben</span>{% elif e.best %}günstigster{% elif e.diff is defined %}{% if e.diff >= 1 %}+{{'{:,.0f}'.format(e.diff).replace(',', '.')}} € (+{{'%.0f'|format(e.pct)}} %){% else %}gleich{% endif %}{% elif not e.exact %}Richtwert{% endif %}</td></tr>{% endfor %}</table></div>{% endif %}

@@ -156,3 +156,12 @@ class HoliduScraper(Scraper):
 
     def details(self, row):
         return parse_details(http.get(row["url"]))
+
+    def availability(self, row, windows, guests):
+        """Detailseite mit Daten → apartment.isAvailable (der Kalender selbst kommt per JavaScript)."""
+        out = []
+        for ci, co in windows:
+            a = _state(http.get(f"{BASE}/d/{row['external_id']}?" + urlencode(dict(checkin=ci, checkout=co, adults=guests)))).get("apartment") or {}
+            v = a.get("isAvailable")
+            out.append(v if isinstance(v, bool) else None)
+        return out
