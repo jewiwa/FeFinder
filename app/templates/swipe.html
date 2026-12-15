@@ -2,7 +2,7 @@
 {% if not legs %}<p>Noch keine Etappe angelegt. <a href="/legs">Jetzt anlegen</a></p>{% else %}
 <div class="tabs">{% for l in legs %}<a href="/?leg={{l.id}}" class="{{'on' if l.id==cur}}">{{l.name}}</a>{% endfor %}</div>
 {% if item %}
-<div class="card">
+<div class="card swipe" id="swipecard">
 {% if item.images %}
 <div class="gal" id="gal">
   <div class="strip">{% for src in item.images %}<img src="{{src}}" alt="Bild {{loop.index}}" {{'loading=lazy' if loop.index > 2}}>{% endfor %}</div>
@@ -47,10 +47,10 @@
 <div class="chips small">{% for a in item.amenities %}<span>{{a}}</span>{% endfor %}</div></details>{% endif %}
 {% if not item.has_details %}<p class="mut">Alle Bilder und die ausführliche Beschreibung werden beim nächsten Suchlauf geladen.</p>{% endif %}
 <p><a href="{{item.url}}" target="_blank" rel="noopener">Beim Anbieter ansehen</a></p></div></div>
-<div class="row">
+<div class="row stick">
 <form id="no" method="post" action="/swipe/{{item.id}}"><input type="hidden" name="verdict" value="rejected"><button class="n">✕ Nein</button></form>
 <form id="yes" method="post" action="/swipe/{{item.id}}"><input type="hidden" name="verdict" value="liked"><button class="y">♥ Gefällt</button></form>
-</div><p class="mut">Noch {{left}} offen · Pfeiltasten ← → · Bild antippen für Vollbild</p>
+</div><p class="mut">Noch {{left}} offen · Karte nach rechts wischen = Gefällt, nach links = Nein (Pfeiltasten ← →) · Bild antippen für Vollbild</p>
 {% else %}<p>Nichts Neues für diese Etappe. Die nächste Suche läuft automatisch.</p>
 <form method="post" action="/scan"><button style="background:var(--ac)">Jetzt suchen</button></form>{% endif %}
 {% endif %}{% endblock %}

@@ -55,6 +55,16 @@ details{margin:12px 0}summary{cursor:pointer;color:var(--ac)}
 .mapbox .close{display:none;position:absolute;top:12px;right:12px;z-index:1000;width:40px;height:40px;padding:0;border-radius:50%;background:#000a;font-size:18px}
 .mapbox.full{position:fixed;inset:0;height:auto;margin:0;border-radius:0;z-index:20;cursor:auto}
 .mapbox.full .close{display:block}.mapbox.full .hint{display:none}
+/* Touch-Swipe: Karte horizontal ziehen, vertikal scrollt die Seite normal weiter */
+.card.swipe{touch-action:pan-y}
+.card.drag{transition:none}.card.back{transition:transform .25s ease}
+.card.out{transition:transform .3s ease-in,opacity .3s ease-in;opacity:0}
+.stamp{position:fixed;top:18%;left:50%;z-index:30;transform:translateX(-50%) rotate(var(--r,0deg));padding:10px 22px;
+  border:4px solid;border-radius:14px;font:800 30px system-ui,sans-serif;letter-spacing:1px;background:#fffd;
+  pointer-events:none;opacity:0}
+.stamp.y{color:var(--ok);border-color:var(--ok);--r:-12deg}.stamp.n{color:var(--no);border-color:var(--no);--r:12deg}
+.row.stick{position:sticky;bottom:0;z-index:5;margin:0 -16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));
+  background:linear-gradient(transparent,var(--bg) 30%)}
 </style></head><body>
 <nav><a href="/">Swipen</a><a href="/liked">Favoriten</a><a href="/legs">Etappen</a></nav>
 <main>{% block c %}{% endblock %}</main>
@@ -95,7 +105,40 @@ if(mb&&window.L){
 const desc=document.getElementById('desc'),more=document.getElementById('more');
 if(desc&&desc.scrollHeight>desc.clientHeight+4){more.hidden=false;
   more.addEventListener('click',()=>{desc.classList.toggle('open');more.textContent=desc.classList.contains('open')?'Weniger':'Mehr lesen'})}
+const card=document.getElementById('swipecard');
+if(card){
+  // Wischen nach rechts = Gefaellt, nach links = Nein. Galerie (Bilder blaettern) und Karte bleiben aussen vor.
+  const yes=document.getElementById('yes'),no=document.getElementById('no');
+  const sy=document.createElement('div'),sn=document.createElement('div');
+  sy.className='stamp y';sy.textContent='♥ GEFÄLLT';sn.className='stamp n';sn.textContent='✕ NEIN';
+  document.body.append(sy,sn);
+  let x0=null,y0=0,dx=0,mode=null,busy=false;
+  const limit=()=>Math.min(120,card.clientWidth*.28);
+  const show=d=>{card.style.transform=d?`translateX(${d}px) rotate(${d/25}deg)`:'';
+    const a=Math.min(1,Math.abs(d)/limit());sy.style.opacity=d>0?a:0;sn.style.opacity=d<0?a:0};
+  window.swipeOut=dir=>{if(busy)return;busy=true;const f=dir>0?yes:no;
+    navigator.vibrate&&navigator.vibrate(15);
+    card.classList.remove('drag','back');card.classList.add('out');
+    (dir>0?sy:sn).style.opacity=1;(dir>0?sn:sy).style.opacity=0;
+    card.style.transform=`translateX(${dir*window.innerWidth*1.2}px) rotate(${dir*20}deg)`;
+    setTimeout(()=>f.submit(),220)};
+  card.addEventListener('touchstart',e=>{
+    if(busy||e.touches.length>1||e.target.closest('.gal,.mapbox,a,button,summary,table')){x0=null;return}
+    x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0;mode=null},{passive:true});
+  card.addEventListener('touchmove',e=>{if(x0===null)return;
+    const t=e.touches[0],mx=t.clientX-x0,my=t.clientY-y0;
+    if(!mode){if(Math.abs(mx)<10&&Math.abs(my)<10)return;mode=Math.abs(mx)>Math.abs(my)*1.2?'x':'y';
+      if(mode==='x'){card.classList.remove('back');card.classList.add('drag')}}
+    if(mode!=='x')return;
+    e.preventDefault();dx=mx;show(dx)},{passive:false});
+  const end=()=>{if(x0===null)return;x0=null;if(mode!=='x')return;mode=null;
+    card.classList.remove('drag');
+    if(Math.abs(dx)>=limit())swipeOut(Math.sign(dx));else{card.classList.add('back');show(0)}};
+  card.addEventListener('touchend',end);card.addEventListener('touchcancel',end);
+  yes.addEventListener('submit',e=>{if(!busy){e.preventDefault();swipeOut(1)}});
+  no.addEventListener('submit',e=>{if(!busy){e.preventDefault();swipeOut(-1)}});
+}
 document.addEventListener('keydown',e=>{if(window.galKey&&window.galKey(e))return;
   if(window.mapOpen&&mapOpen()){if(e.key==='Escape')mapToggle();return}
-  const f=document.getElementById(e.key==='ArrowRight'?'yes':e.key==='ArrowLeft'?'no':'');if(f)f.submit()});
+  const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(d&&window.swipeOut)swipeOut(d)});
 </script></body></html>

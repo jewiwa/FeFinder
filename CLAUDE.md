@@ -42,6 +42,10 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   Server: overpass-api.de, dann Spiegel. Tags "See 200 m" (gut <= 500 m, Info <= 2 km), "Laden 3 km"
   (Warnung > 15 km oder keiner); bei Airbnb "ca.", weil der Standort verschoben ist.
   Dez 2026 aus dem Cloud-Container nicht live testbar (overpass-api.de trennt, Spiegel ohne Datenbank).
+- Swipen (`base.html`, Karte `#swipecard`): Touch-Wischen rechts = Gefaellt, links = Nein (ab 28 % Breite,
+  max. 120 px), mit Stempel und Wegfliegen; `touch-action: pan-y`, Richtung wird nach 10 px festgelegt, damit
+  vertikales Scrollen bleibt. Galerie, Karte, Links und Tabellen wischen nicht. Buttons kleben unten
+  (`.row.stick`), Pfeiltasten und Buttons nutzen dieselbe Animation (`swipeOut`).
 - `diagnose.py` – Standalone-Skript (nur stdlib), speichert Roh-Antworten der Portale
 - Scheduler: APScheduler im Prozess, Intervall `SCAN_INTERVAL_HOURS` (Standard 84),
   gerechnet ab dem letzten Lauf in `runs` (uebersteht Neustarts); manuell ueber "Jetzt suchen"
@@ -104,7 +108,6 @@ Weitere Stopps der Schweden-Route folgen.
    state-Codes entschluesseln; August 2027 ist noch nicht freigeschaltet), nur freie Haeuser speichern.
 2. Erster echter Lauf auf Unraid, Fehler unter `/legs` ("Letzte Suchlaeufe") auswerten.
 3. Weitere Etappen/Route eintragen; Regionsfilter verallgemeinern (nicht nur Dalarna).
-4. Touch-Swipe auf dem Handy (aktuell Buttons + Pfeiltasten).
 4a. Seenaehe/Laden live pruefen (erster Lauf auf Unraid, Zeile "OpenStreetMap" unter /legs);
     danach Filter nach Tags, Vergleichstabelle fuer Favoriten.
 5. Optional: Booking.com/Interhome per Headless-Browser (Playwright), Benachrichtigung bei neuen Treffern.
