@@ -25,5 +25,5 @@
 <details><summary>Neue Etappe</summary>
 <form method="post" action="/legs">{{fields({})}}
 <button class="y" style="margin-top:8px">Etappe speichern</button></form></details>
-<h3>Letzte Suchläufe</h3><table>{% for r in runs %}<tr><td>{{r.started}} UTC</td><td>{{r.source}}</td><td>{% if r.source == 'Duplikate' %}{{r.found}} Paare geprüft, {{r.new}} Duplikate{% elif 'Details' in r.source %}{{r.found}} Detailseiten, {{r.new}} geladen{% else %}{{r.found}} gefunden, {{r.new}} neu{% endif %}</td><td>{{r.error or ''}}</td></tr>{% endfor %}</table>
+<h3>Letzte Suchläufe</h3><table>{% for r in runs %}<tr><td>{{r.started}} UTC</td><td>{{r.source}}</td><td>{% if r.source == 'Duplikate' %}{{r.found}} Paare geprüft, {{r.new}} Duplikate{% elif r.source == 'OpenStreetMap' %}{{r.found}} Häuser abgefragt, {{r.new}} ok{% elif 'Details' in r.source %}{{r.found}} Detailseiten, {{r.new}} geladen{% else %}{{r.found}} gefunden, {{r.new}} neu{% endif %}</td><td>{{r.error or ''}}</td></tr>{% endfor %}</table>
 {% endblock %}

@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS listings (
   lat REAL, lon REAL,          -- (ungefaehrer) Standort fuer die Karte
   img_hash TEXT,               -- JSON-Liste von Bild-Hashes (dedupe.py)
   dup_of INTEGER,              -- gleiches Haus wie Listing dup_of (anderes Portal)
+  geo TEXT,                    -- JSON: naechstes Gewaesser/Supermarkt aus OpenStreetMap (geo.py)
   first_seen TEXT DEFAULT CURRENT_TIMESTAMP,
   last_seen TEXT DEFAULT CURRENT_TIMESTAMP,
   status TEXT DEFAULT 'new',   -- new | liked | rejected
@@ -64,7 +65,8 @@ MIGRATIONS = {"images": "ALTER TABLE listings ADD COLUMN images TEXT",
               "lat": "ALTER TABLE listings ADD COLUMN lat REAL",
               "lon": "ALTER TABLE listings ADD COLUMN lon REAL",
               "img_hash": "ALTER TABLE listings ADD COLUMN img_hash TEXT",
-              "dup_of": "ALTER TABLE listings ADD COLUMN dup_of INTEGER"}
+              "dup_of": "ALTER TABLE listings ADD COLUMN dup_of INTEGER",
+              "geo": "ALTER TABLE listings ADD COLUMN geo TEXT"}
 
 def init():
     with conn() as c:

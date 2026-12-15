@@ -37,6 +37,9 @@
 </div>
 <div class="mut">{{'Standort laut Anbieter' if item.exact_location else 'Ungefährer Standort'}} ·
 <a href="https://www.openstreetmap.org/?mlat={{item.lat}}&mlon={{item.lon}}#map=13/{{item.lat}}/{{item.lon}}" target="_blank" rel="noopener">In OpenStreetMap öffnen</a></div>
+{% if item.geo %}{% set ca = '' if item.exact_location else 'ca. ' %}<div class="mut">Luftlinie laut OpenStreetMap:
+{% if item.geo.water_m is not none %}nächstes Gewässer {{item.geo.water_name or item.geo.water_kind}} {{ca}}{{item.geo.water_m|dist}}{% else %}kein See im Umkreis von {{item.geo.water_radius // 1000}} km{% endif %} ·
+{% if item.geo.shop_m is not none %}Laden {{item.geo.shop_name or ''}} {{ca}}{{item.geo.shop_m|dist}}{% else %}kein Laden im Umkreis von {{item.geo.shop_radius // 1000}} km{% endif %}</div>{% endif %}
 {% endif %}
 {% if item.amenities %}<details><summary>Ausstattung ({{item.amenities|length}})</summary>
 <div class="chips small">{% for a in item.amenities %}<span>{{a}}</span>{% endfor %}</div></details>{% endif %}

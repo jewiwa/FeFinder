@@ -24,6 +24,7 @@ def price_text(item):
         return f"ab ca. {num(p / StugknutenScraper.SEK_PER_EUR)} €/Woche ({num(p)} SEK)"
     return f"{num(p)} € gesamt"
 
+templates.env.filters["dist"] = tags.dist_text
 templates.env.filters["price"] = price_text
 
 def nights(leg):
@@ -49,7 +50,8 @@ def enrich(row, leg=None, cut=None):
     item.update(images=imgs, facts=det.get("facts") or [], long_description=det.get("description") or "",
                 sleeping=det.get("sleeping") or [], amenities=det.get("amenities") or [],
                 location=det.get("location"), has_details=bool(det),
-                exact_location=det.get("exact_location", False), portal_tags=det.get("portal_tags") or [])
+                exact_location=det.get("exact_location", False), portal_tags=det.get("portal_tags") or [],
+                geo=json.loads(item.get("geo") or "null"))
     if leg:
         item["_per_night"] = tags.per_night(item, nights(leg))
         if item["_per_night"] and leg.get("guests"):

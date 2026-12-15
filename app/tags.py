@@ -165,6 +165,8 @@ def compute(item, leg=None, price_cut=None):
             add("Günstig", "good")
         elif item["_per_night"] >= hi:
             add("Teurer", "info")
+    _geo_tags(item, add)
+
     if item.get("rating") and item["rating"] >= 4.8:
         add("Top bewertet", "good")
     if any(f.startswith("Kostenlos stornierbar") for f in item.get("facts", [])):
@@ -172,6 +174,37 @@ def compute(item, leg=None, price_cut=None):
 
     order = {"warn": 0, "good": 1, "info": 2}
     return sorted(tags, key=lambda t: order[t[1]])
+
+def dist_text(m):
+    """Entfernung lesbar: unter 100 m zusammengefasst, bis 1 km auf 50 m, darueber auf 0,1 km."""
+    if m < 100:
+        return "< 100 m"
+    if m < 1000:
+        return f"{int(round(m / 50) * 50)} m"
+    return f"{m / 1000:.1f} km".replace(".", ",") if m < 10000 else f"{round(m / 1000)} km"
+
+def _geo_tags(item, add):
+    """Tags aus OpenStreetMap (geo.py). Airbnb verschiebt den Standort um einige hundert Meter
+    → dann "ca." davor."""
+    g = item.get("geo")
+    if not g:
+        return
+    ca = "" if item.get("exact_location") else "ca. "
+    w = g.get("water_m")
+    if w is not None:
+        kind = g.get("water_kind") or "See"
+        text = f"{kind} {ca}{dist_text(w)}"
+        if w <= 500:
+            add(text, "good")
+        elif w <= 2000:
+            add(text, "info")
+    elif g.get("water_radius"):
+        add(f"Kein See in {g['water_radius'] // 1000} km", "info")
+    sm = g.get("shop_m")
+    if sm is not None:
+        add(f"Laden {ca}{dist_text(sm)}", "warn" if sm > 15000 else "info")
+    elif g.get("shop_radius"):
+        add(f"Kein Laden in {g['shop_radius'] // 1000} km", "warn")
 
 def price_thirds(values):
     """Grenzen des guenstigsten und teuersten Drittels; None bei zu wenig Daten."""

@@ -32,6 +32,13 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   guenstigstes Drittel pro Nacht der Etappe, Top bewertet >= 4.8, kostenlos stornierbar), Info (WLAN,
   Bootsverleih in der Naehe, Auto noetig, Teurer). Inklusive/extra wird nur im selben Satz gewertet.
   Kalibriert an 36 echten Haeusern (Dez 2026); "Boat rental"/"Kanu mieten" ist Verleih, nicht Boot am Haus.
+- Lage aus OpenStreetMap: `app/geo.py` laeuft nach der Duplikatsuche, einmal pro Haus (nicht abgelehnt,
+  `dup_of IS NULL`, max. 300 pro Lauf, 1,5 s Pause). Eine Overpass-Abfrage: `natural=water` im Umkreis 3 km
+  (ohne Teiche/Becken, Fluss als "Fluss"), Geometrie auf Ausschnitt begrenzt, Abstand Punkt–Uferlinie;
+  `shop=supermarket|convenience` im Umkreis 20 km. Spalte `geo` (JSON water_m/name/kind, shop_m/name).
+  Server: overpass-api.de, dann Spiegel. Tags "See 200 m" (gut <= 500 m, Info <= 2 km), "Laden 3 km"
+  (Warnung > 15 km oder keiner); bei Airbnb "ca.", weil der Standort verschoben ist.
+  Dez 2026 aus dem Cloud-Container nicht live testbar (overpass-api.de trennt, Spiegel ohne Datenbank).
 - `diagnose.py` – Standalone-Skript (nur stdlib), speichert Roh-Antworten der Portale
 - Scheduler: APScheduler im Prozess, Intervall `SCAN_INTERVAL_HOURS` (Standard 84),
   gerechnet ab dem letzten Lauf in `runs` (uebersteht Neustarts); manuell ueber "Jetzt suchen"
@@ -95,8 +102,8 @@ Weitere Stopps der Schweden-Route folgen.
 2. Erster echter Lauf auf Unraid, Fehler unter `/legs` ("Letzte Suchlaeufe") auswerten.
 3. Weitere Etappen/Route eintragen; Regionsfilter verallgemeinern (nicht nur Dalarna).
 4. Touch-Swipe auf dem Handy (aktuell Buttons + Pfeiltasten).
-4a. Tags Schritt 2: Entfernung zu See und Supermarkt aus OpenStreetMap (Overpass), Filter nach Tags,
-    Vergleichstabelle fuer Favoriten.
+4a. Seenaehe/Laden live pruefen (erster Lauf auf Unraid, Zeile "OpenStreetMap" unter /legs);
+    danach Filter nach Tags, Vergleichstabelle fuer Favoriten.
 5. Optional: Booking.com/Interhome per Headless-Browser (Playwright), Benachrichtigung bei neuen Treffern.
 
 ## Deployment

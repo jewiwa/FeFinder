@@ -1,5 +1,5 @@
 import logging, threading
-from . import db, dedupe
+from . import db, dedupe, geo
 from .scrapers import SCRAPERS
 from .scrapers.base import Scraper
 
@@ -43,6 +43,7 @@ def _run():
                           (s.name, leg["id"], found, new, err))
     _fetch_details()
     _dedupe()
+    _geo()
 
 def _dedupe():
     err = None
@@ -55,6 +56,18 @@ def _dedupe():
     with db.conn() as c:
         c.execute("INSERT INTO runs(source,leg_id,found,new,error) VALUES(?,?,?,?,?)",
                   ("Duplikate", None, pairs, dups, err))
+
+def _geo():
+    """Entfernung zu See und Supermarkt aus OpenStreetMap (nur einmal pro Haus)."""
+    try:
+        tried, ok, err = geo.run(status)
+    except Exception as e:
+        tried, ok, err = 0, 0, str(e)
+        log.warning("OpenStreetMap-Abfrage fehlgeschlagen: %s", e)
+    if tried or err:
+        with db.conn() as c:
+            c.execute("INSERT INTO runs(source,leg_id,found,new,error) VALUES(?,?,?,?,?)",
+                      ("OpenStreetMap", None, tried, ok, err))
 
 def _fetch_details():
     """Fuer neue und gemerkte Listings ohne Details die Detailseite laden (alle Bilder, Beschreibung,
