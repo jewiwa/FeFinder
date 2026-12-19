@@ -174,8 +174,25 @@ def liked(request: Request):
             "WHERE l.status='liked' AND (l.dup_of IS NULL OR m.status IS NOT 'liked') ORDER BY g.checkin")]
         for r in rows:
             price_compare(r, alternatives(c, r["id"]), ctx[r["leg_id"]][0])
-        rows.sort(key=lambda r: r["house_taken"])   # Vergebene nach unten, sonst Reihenfolge wie bisher
-    return templates.TemplateResponse(request, "liked.html", dict(rows=rows))
+        legs = [dict(r) for r in c.execute("SELECT * FROM legs ORDER BY checkin")]
+    rows.sort(key=lambda r: r["house_taken"])   # Vergebene nach unten, sonst Reihenfolge wie bisher
+    return templates.TemplateResponse(request, "liked.html", dict(groups=fav_groups(legs, rows)))
+
+def fav_groups(legs, rows):
+    """Favoriten je Etappe, durchnummeriert ab 1 (gleiche Nummer auf Karte und Pin).
+    pins: Daten fuer die Etappen-Karte, nur Haeuser mit Koordinaten."""
+    groups = []
+    for leg in legs:
+        items = [r for r in rows if r["leg_id"] == leg["id"]]
+        pins = []
+        for i, r in enumerate(items, 1):
+            r["num"] = i
+            if r.get("lat") and r.get("lon"):
+                pins.append(dict(n=i, id=r["id"], lat=r["lat"], lon=r["lon"], title=r["title"], img=r.get("image"),
+                                 price=price_text(r), source=r["source"], taken=bool(r["house_taken"]),
+                                 exact=bool(r.get("exact_location"))))
+        groups.append(dict(leg=leg, favs=items, pins=pins))
+    return groups
 
 @app.post("/taken/{lid}")
 def set_taken(lid: int, value: str = Form(...)):

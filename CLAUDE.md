@@ -35,6 +35,8 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   guenstigstes Drittel pro Nacht der Etappe, Top bewertet >= 4.8, kostenlos stornierbar), Info (WLAN,
   Bootsverleih in der Naehe, Auto noetig, Teurer). Inklusive/extra wird nur im selben Satz gewertet.
   Kalibriert an 36 echten Haeusern (Dez 2026); "Boat rental"/"Kanu mieten" ist Verleih, nicht Boot am Haus.
+  Waschmaschine ist uns immer wichtig: gruener Tag "Waschmaschine" (Ausstattung oder Beschreibung, auch
+  tvättmaskin/tvättstuga/laundry), "Keine Waschmaschine" als Warnung, sonst Info "Waschmaschine nicht erwaehnt".
 - Lage aus OpenStreetMap: `app/geo.py` laeuft nach der Duplikatsuche, einmal pro Haus (nicht abgelehnt,
   `dup_of IS NULL`, max. 300 pro Lauf, 1,5 s Pause). Eine Overpass-Abfrage: `natural=water` im Umkreis 3 km
   (ohne Teiche/Becken, Fluss als "Fluss"), Geometrie auf Ausschnitt begrenzt, Abstand Punkt–Uferlinie;
@@ -57,6 +59,9 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   Haus "vergeben" = bei diesem Portal nicht buchbar und bei keinem Duplikat frei (Hand: immer) → Favoriten
   unten, grau, Titel rot durchgestrichen, Stempel "Vergeben"; Preistabelle zeigt vergebene Portale rot.
   >= 75 % der bekannten Nachbarwochen (mind. 4) belegt → Tag "Fast ausgebucht". Live getestet Dez 2026.
+- Favoriten (`/liked`, `main.fav_groups`): gruppiert nach Etappe, je Etappe eine Leaflet-Karte (`.favmap`) mit
+  nummerierten Pins; dieselbe Nummer steht als Kreis am Favoriten. Pin antippen = Popup (Bild, Preis, "Zum Favoriten"),
+  Nummer am Favoriten antippen = Pin auf der Karte zeigen. Vergebene Pins grau. Karte antippen = Vollbild.
 - `diagnose.py` – Standalone-Skript (nur stdlib), speichert Roh-Antworten der Portale
 - Scheduler: APScheduler im Prozess, Intervall `SCAN_INTERVAL_HOURS` (Standard 84),
   gerechnet ab dem letzten Lauf in `runs` (uebersteht Neustarts); manuell ueber "Jetzt suchen"

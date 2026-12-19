@@ -76,6 +76,18 @@ details{margin:12px 0}summary{cursor:pointer;color:var(--ac)}
 .stamp.y{color:var(--ok);border-color:var(--ok);--r:-12deg}.stamp.n{color:var(--no);border-color:var(--no);--r:12deg}
 .row.stick{position:sticky;bottom:0;z-index:5;margin:0 -16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));
   background:linear-gradient(transparent,var(--bg) 30%)}
+/* Favoriten: Karte pro Etappe mit nummerierten Pins, gleiche Nummer am Favoriten */
+.leggroup{margin-bottom:28px}.leggroup h3{margin:18px 0 8px}
+.favmap{height:280px}.favmap .map{position:absolute;inset:0}
+.pin{width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--ac);border:2px solid #fff;
+  box-shadow:0 1px 4px #0006;display:flex;align-items:center;justify-content:center}
+.pin b{transform:rotate(45deg);color:#fff;font:700 13px system-ui,sans-serif}.pin.gone{background:#999}
+.pinno{position:absolute;top:10px;left:10px;z-index:3;min-width:34px;height:34px;padding:0 8px;border-radius:999px;
+  background:var(--ac);color:#fff;border:2px solid #fff;box-shadow:0 1px 6px #0006;font:700 17px/30px system-ui,sans-serif;
+  text-align:center;text-decoration:none}.pinno.gone{background:#999}
+.fav.flash{animation:flash 1.6s ease}@keyframes flash{0%,40%{box-shadow:0 0 0 4px var(--ac)}100%{box-shadow:0 2px 12px #0002}}
+.pop{width:200px;font:14px system-ui,sans-serif}.pop img{width:100%;height:110px;object-fit:cover;border-radius:6px;display:block;margin-bottom:4px}
+.pop a{display:block;margin-top:4px}
 </style></head><body>
 <nav><a href="/">Swipen</a><a href="/liked">Favoriten</a><a href="/legs">Etappen</a></nav>
 <main>{% block c %}{% endblock %}</main>
@@ -113,6 +125,45 @@ if(mb&&window.L){
   mb.addEventListener('click',e=>{if(!mapOpen())mapToggle()});
   mb.querySelector('.close').addEventListener('click',e=>{e.stopPropagation();mapToggle()});
 }
+// Favoriten: eine Karte je Etappe. Pin antippen = Vorschau mit Sprung zum Favoriten; Nummer am Favoriten = Pin zeigen.
+const favmaps={};
+document.querySelectorAll('.favmap').forEach(box=>{
+  if(!window.L)return;
+  const pins=JSON.parse(box.dataset.pins),handlers=['dragging','scrollWheelZoom','doubleClickZoom','touchZoom','boxZoom','keyboard'];
+  const map=L.map(box.querySelector('.map'),{zoomControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,
+    touchZoom:false,boxZoom:false,keyboard:false,tap:false});
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,
+    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+  const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+  const markers={},bounds=L.latLngBounds([]);
+  pins.forEach(p=>{
+    const icon=L.divIcon({className:'',html:`<div class="pin${p.taken?' gone':''}"><b>${p.n}</b></div>`,iconSize:[28,28],iconAnchor:[14,30],popupAnchor:[0,-28]});
+    const m=L.marker([p.lat,p.lon],{icon,zIndexOffset:p.taken?0:1000}).addTo(map);
+    m.bindPopup(`<div class="pop">${p.img?`<img src="${esc(p.img)}" alt="">`:''}<b>${p.n}. ${esc(p.title)}</b><br>`+
+      `<span>${esc(p.source)} · ${esc(p.price)}</span>${p.taken?'<br><b style="color:#c0392b">Vergeben</b>':''}`+
+      `${p.exact?'':'<br><small>Standort ungefähr</small>'}<a href="#l${p.id}" data-goto="${p.id}">Zum Favoriten ↓</a></div>`);
+    markers[p.n]=m;bounds.extend([p.lat,p.lon]);
+  });
+  const fit=()=>pins.length>1?map.fitBounds(bounds,{padding:[30,30],maxZoom:12}):map.setView(bounds.getCenter(),10);
+  fit();
+  const zc=L.control.zoom({position:'bottomright'}),isOpen=()=>box.classList.contains('full');
+  const toggle=open=>{box.classList.toggle('full',open);document.body.style.overflow=open?'hidden':'';
+    handlers.forEach(h=>map[h][open?'enable':'disable']());open?zc.addTo(map):zc.remove();
+    setTimeout(()=>map.invalidateSize(),50)};
+  map.on('click',()=>{if(!isOpen())toggle(true)});
+  box.querySelector('.close').addEventListener('click',e=>{e.stopPropagation();toggle(false);setTimeout(fit,80)});
+  // Popups geben Klicks nicht nach aussen weiter → Link beim Oeffnen verdrahten
+  map.on('popupopen',ev=>{const a=ev.popup.getElement().querySelector('[data-goto]');
+    a.onclick=e=>{e.preventDefault();if(isOpen())toggle(false);map.closePopup();
+      const card=document.getElementById('l'+a.dataset.goto);
+      setTimeout(()=>card.scrollIntoView({behavior:'smooth',block:'start'}),isOpen()?0:80);
+      card.classList.remove('flash');void card.offsetWidth;card.classList.add('flash')}});
+  favmaps[box.id]={show:n=>{const m=markers[n];if(!m)return;box.scrollIntoView({behavior:'smooth',block:'center'});
+    map.setView(m.getLatLng(),Math.max(map.getZoom(),11));m.openPopup()},isOpen,close:()=>toggle(false)};
+});
+document.querySelectorAll('.pinno').forEach(a=>a.addEventListener('click',e=>{const f=favmaps[a.dataset.map];
+  if(f){e.preventDefault();f.show(+a.dataset.n)}}));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')Object.values(favmaps).forEach(f=>f.isOpen()&&f.close())});
 const desc=document.getElementById('desc'),more=document.getElementById('more');
 if(desc&&desc.scrollHeight>desc.clientHeight+4){more.hidden=false;
   more.addEventListener('click',()=>{desc.classList.toggle('open');more.textContent=desc.classList.contains('open')?'Weniger':'Mehr lesen'})}

@@ -41,6 +41,12 @@ BOAT_RENTAL = _rx(r"miet", r"leih", r"lieh", r"verleih", r"rental", r"\brent", r
 BOAT_STRUCT_HOUSE = _rx(r"boot vorhanden", r"^boot$", r"ruderboot", r"\| boot \|", r"boat included")
 BOAT_STRUCT_RENTAL = _rx(r"boat rental", r"canoe rental", r"bootsfahrten", r"kanufahren", r"bootsverleih", r"kanuverleih")
 
+# Waschmaschine: fuer uns immer wichtig → gruenes Highlight, sonst Hinweis. Trockner allein zaehlt nicht.
+WASHER = _rx(r"waschmaschine", r"waschtrockner", r"washing ?machine", r"\bwasher\b", r"washer[- ]dryer",
+             r"tvättmaskin", r"tvättstuga", r"laundry ?(room|facilities)", r"\blaundry\b")
+NO_WASHER = _rx(r"keine waschmaschine", r"ohne waschmaschine", r"no washing ?machine", r"no washer",
+                r"ingen tvättmaskin", r"tvättmaskin saknas")
+
 OUTHOUSE = _rx(r"plumpsklo", r"utedass", r"torrdass", r"outhouse", r"trockentoilette", r"komposttoilette",
                r"dry toilet", r"compost(ing)? toilet", r"outdoor toilet", r"außentoilette")
 NO_WATER = _rx(r"kein fließendes wasser", r"no running water", r"inget rinnande vatten", r"ej rinnande vatten",
@@ -138,6 +144,14 @@ def compute(item, leg=None, price_cut=None):
             add("Bettwäsche inklusive", "good")
     if any("nicht verfügbar" in f for f in item.get("facts", [])):
         add("Nicht verfügbar", "warn")
+
+    # Waschmaschine gleich nach den Warnungen, damit sie unter den gruenen Tags vorne steht
+    if NO_WASHER.search(desc):
+        add("Keine Waschmaschine", "warn")
+    elif WASHER.search(structured) or WASHER.search(desc):
+        add("Waschmaschine", "good")
+    elif item.get("has_details"):
+        add("Waschmaschine nicht erwähnt", "info")
 
     guests = (leg or {}).get("guests")
     cap, sofa = _beds_capacity(item.get("sleeping"))

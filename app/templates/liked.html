@@ -1,9 +1,15 @@
 {% extends "base.html" %}{% block c %}<h2>Favoriten</h2>
-{% for r in rows %}<div class="card fav{{' taken' if r.house_taken}}" id="l{{r.id}}" style="margin-bottom:12px">
+{% for g in groups %}<section class="leggroup">
+<h3>{{g.leg.name}} <span class="mut">· {{g.leg.checkin}} – {{g.leg.checkout}} · {{g.favs|length}} Favorit{{'en' if g.favs|length != 1}}</span></h3>
+{% if g.pins %}<div class="mapbox favmap" id="fm{{g.leg.id}}" data-pins='{{g.pins|tojson|forceescape}}'>
+  <div class="map"></div><span class="hint">Antippen = Vollbild</span><button class="close" type="button" aria-label="Schließen">✕</button></div>
+{% if g.pins|length < g.favs|length %}<div class="mut">{{g.favs|length - g.pins|length}} ohne Standort, nicht auf der Karte.</div>{% endif %}{% endif %}
+{% for r in g.favs %}<div class="card fav{{' taken' if r.house_taken}}" id="l{{r.id}}" style="margin:12px 0">
 {% if r.house_taken %}<div class="gonestamp">Vergeben</div>{% endif %}
+<a class="pinno{{' gone' if r.house_taken}}" href="#fm{{g.leg.id}}" data-map="fm{{g.leg.id}}" data-n="{{r.num}}" title="Auf der Karte zeigen">{{r.num}}</a>
 {% if r.image %}<img src="{{r.image}}" alt="" style="width:100%;height:180px;object-fit:cover;display:block">{% endif %}
 <div class="b"><b class="ttl">{{r.title}}</b>
-<div class="mut">{{r.leg_name}} · {{r.source}} · {{r|price}}</div>
+<div class="mut">{{r.source}} · {{r|price}}</div>
 {% if r.facts %}<div class="chips small">{% for f in r.facts %}<span>{{f}}</span>{% endfor %}</div>{% endif %}
 {% if r.tags %}<div class="tags">{% for t, kind in r.tags %}<span class="{{kind}}">{{'⚠ ' if kind == 'warn'}}{{t}}</span>{% endfor %}</div>{% endif %}
 <a href="{{r.url}}" target="_blank" rel="noopener">Öffnen</a> · {{r.images|length}} Bilder
@@ -14,5 +20,6 @@
 {% elif r.house_taken %}<button name="value" value="0">Doch nicht vergeben</button>
 {% else %}<button name="value" value="1">Als vergeben markieren</button>{% endif %}
 {% if r.avail and r.taken is none %}<span class="mut"> · Verfügbarkeit geprüft {{r.avail.checked}} UTC{% if r.avail.known %}, {{r.avail.booked}} von {{r.avail.known}} Nachbarwochen belegt{% endif %}</span>{% endif %}
-</form></div></div>{% else %}<p>Noch keine Favoriten.</p>{% endfor %}
+</form></div></div>{% else %}<p class="mut">Noch keine Favoriten für diese Etappe.</p>{% endfor %}
+</section>{% else %}<p>Noch keine Etappen.</p>{% endfor %}
 {% endblock %}
