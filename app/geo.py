@@ -15,7 +15,11 @@ log = logging.getLogger("geo")
 
 ENDPOINTS = ["https://overpass-api.de/api/interpreter",
              "https://overpass.private.coffee/api/interpreter",
-             "https://overpass.kumi.systems/api/interpreter"]
+             "https://overpass.kumi.systems/api/interpreter",
+             "https://overpass.openstreetmap.fr/api/interpreter",
+             "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+ROUNDS = 3                 # so oft werden alle Server durchprobiert
+ROUND_PAUSE = (0, 15, 45)  # Wartezeit vor jeder Runde (Sekunden); ueberlastete Server erholen sich oft schnell
 HEADERS = {"User-Agent": "Ferienhaus-Finder/1.0 (privat, selbst gehostet, wenige Abfragen)"}
 WATER_RADIUS = 3000
 SHOP_RADIUS = 20000
@@ -26,31 +30,51 @@ SKIP_WATER = {"pond", "basin", "wastewater", "fishpond", "reflecting_pool", "swi
               "ditch", "drain", "moat", "lock", "canal", "stream_pool"}
 RIVER = {"river", "oxbow", "rapids", "stream"}
 
-def query(lat, lon):
+def query_water(lat, lon):
     # Geometrie nur im Ausschnitt um das Haus (grosse Seen wie der Siljan haben sonst zehntausende Punkte)
     dlat, dlon = 0.04, 0.04 / max(math.cos(math.radians(lat)), 0.2)
     return f"""[out:json][timeout:40];
 (way["natural"="water"](around:{WATER_RADIUS},{lat},{lon});
  relation["natural"="water"](around:{WATER_RADIUS},{lat},{lon});
  way["waterway"="riverbank"](around:{WATER_RADIUS},{lat},{lon}););
-out tags geom({lat - dlat},{lon - dlon},{lat + dlat},{lon + dlon});
+out tags geom({lat - dlat},{lon - dlon},{lat + dlat},{lon + dlon});"""
+
+def query_shops(lat, lon):
+    return f"""[out:json][timeout:30];
 (node["shop"~"^(supermarket|convenience)$"](around:{SHOP_RADIUS},{lat},{lon});
  way["shop"~"^(supermarket|convenience)$"](around:{SHOP_RADIUS},{lat},{lon}););
 out tags center;"""
 
-def fetch(lat, lon):
-    """Overpass-Abfrage; probiert die Server der Reihe nach. Wirft RuntimeError, wenn keiner antwortet."""
+def _post(q):
+    """Eine Abfrage; probiert die Server der Reihe nach, in mehreren Runden mit Wartezeit.
+    Wirft RuntimeError, wenn keiner antwortet. Auch HTTP 200 mit 'remark' (runtime error) zaehlt als Fehler."""
     errors = []
-    for url in ENDPOINTS:
-        try:
-            r = httpx.post(url, data={"data": query(lat, lon)}, headers=HEADERS, timeout=60)
-            if r.status_code == 200 and r.headers.get("content-type", "").startswith("application/json"):
-                return r.json()
-            m = re.search(r"Error</strong>:\s*([^<]{0,80})", r.text)   # Overpass meldet Fehler als HTML
-            errors.append(f"{url.split('/')[2]}: HTTP {r.status_code}" + (f" {m.group(1).strip()}" if m else ""))
-        except Exception as e:
-            errors.append(f"{url.split('/')[2]}: {type(e).__name__}")
+    for rnd in range(ROUNDS):
+        if ROUND_PAUSE[rnd]:
+            time.sleep(ROUND_PAUSE[rnd])
+        errors = []
+        for url in ENDPOINTS:
+            host = url.split("/")[2]
+            try:
+                r = httpx.post(url, data={"data": q}, headers=HEADERS, timeout=60)
+                if r.status_code == 200 and r.headers.get("content-type", "").startswith("application/json"):
+                    data = r.json()
+                    if "elements" in data and "runtime error" not in str(data.get("remark", "")):
+                        return data
+                    errors.append(f"{host}: {str(data.get('remark', 'keine Daten'))[:60]}")
+                    continue
+                m = re.search(r"Error</strong>:\s*([^<]{0,80})", r.text)   # Overpass meldet Fehler als HTML
+                errors.append(f"{host}: HTTP {r.status_code}" + (f" {m.group(1).strip()}" if m else ""))
+            except Exception as e:
+                errors.append(f"{host}: {type(e).__name__}")
     raise RuntimeError("Overpass nicht erreichbar (" + "; ".join(errors) + ")")
+
+def fetch(lat, lon):
+    """Wasser und Laeden in zwei leichten Abfragen; Ergebnis wie eine einzelne Antwort."""
+    water = _post(query_water(lat, lon))
+    time.sleep(1)
+    shops = _post(query_shops(lat, lon))
+    return {"elements": water.get("elements", []) + shops.get("elements", [])}
 
 def _xy(lat0, lon0):
     """Lokale Projektion in Meter um (lat0, lon0) – auf wenigen km genau genug."""
