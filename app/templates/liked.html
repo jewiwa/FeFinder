@@ -20,6 +20,9 @@
 {% elif r.house_taken %}<button name="value" value="0">Doch nicht vergeben</button>
 {% else %}<button name="value" value="1">Als vergeben markieren</button>{% endif %}
 {% if r.avail and r.taken is none %}<span class="mut"> · Verfügbarkeit geprüft {{r.avail.checked}} UTC{% if r.avail.known %}, {{r.avail.booked}} von {{r.avail.known}} Nachbarwochen belegt{% endif %}</span>{% endif %}
-</form></div></div>{% else %}<p class="mut">Noch keine Favoriten für diese Etappe.</p>{% endfor %}
+</form>
+<form method="post" action="/swipe/{{r.id}}" class="takenform" onsubmit="return confirm('Aus den Favoriten entfernen? Das Haus wird nie wieder angezeigt.')">
+<input type="hidden" name="back" value="liked"><button name="verdict" value="rejected" style="color:#b00020">👎 Entfernen (Dislike)</button></form>
+</div></div>{% else %}<p class="mut">Noch keine Favoriten für diese Etappe.</p>{% endfor %}
 </section>{% else %}<p>Noch keine Etappen.</p>{% endfor %}
 {% endblock %}

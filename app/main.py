@@ -154,7 +154,7 @@ def price_compare(item, others, leg):
                             (f"Bei {best['source']} {num} € günstiger", "good"))
 
 @app.post("/swipe/{lid}")
-def swipe(lid: int, verdict: str = Form(...)):
+def swipe(lid: int, verdict: str = Form(...), back: str = Form("")):
     if verdict not in ("liked", "rejected"):
         return JSONResponse({"error": "bad verdict"}, 400)
     with db.conn() as c:
@@ -162,6 +162,10 @@ def swipe(lid: int, verdict: str = Form(...)):
         c.execute("UPDATE listings SET status=? WHERE id=?", (verdict, lid))
         # gilt fuer das ganze Haus: noch unbewertete Duplikate bei anderen Portalen mitnehmen
         c.execute("UPDATE listings SET status=? WHERE dup_of=? AND status='new'", (verdict, lid))
+        if back == "liked" and verdict == "rejected":   # Favorit entfernen: auch gemerkte Duplikate ablehnen
+            c.execute("UPDATE listings SET status='rejected' WHERE dup_of=? AND status='liked'", (lid,))
+    if back == "liked":
+        return RedirectResponse("/liked", 303)
     return RedirectResponse(f"/?leg={row['leg_id']}", 303)
 
 @app.get("/liked")
