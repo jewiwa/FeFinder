@@ -150,8 +150,9 @@ def price_compare(item, others, leg):
     shown = next(e for e in entries if e["shown"])
     if item["price_differs"] and not shown["best"] and shown.get("diff", 0) >= max(10, 0.02 * best["total"]):
         num = f"{shown['diff']:,.0f}".replace(",", ".")
+        item["deal"] = f"Bei {best['source']} {num} € günstiger"   # Swipe-Karte zeigt ihn als Schild auf dem Foto
         item["tags"].insert(next((i for i, t in enumerate(item["tags"]) if t[1] != "warn"), len(item["tags"])),
-                            (f"Bei {best['source']} {num} € günstiger", "good"))
+                            (item["deal"], "good"))
 
 @app.post("/swipe/{lid}")
 def swipe(lid: int, verdict: str = Form(...), back: str = Form("")):

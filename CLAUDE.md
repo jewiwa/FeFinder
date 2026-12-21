@@ -44,10 +44,17 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   Server: overpass-api.de, dann Spiegel. Tags "See 200 m" (gut <= 500 m, Info <= 2 km), "Laden 3 km"
   (Warnung > 15 km oder keiner); bei Airbnb "ca.", weil der Standort verschoben ist.
   Dez 2026 aus dem Cloud-Container nicht live testbar (overpass-api.de trennt, Spiegel ohne Datenbank).
-- Swipen (`base.html`, Karte `#swipecard`): Touch-Wischen rechts = Gefaellt, links = Nein (ab 28 % Breite,
-  max. 120 px), mit Stempel und Wegfliegen; `touch-action: pan-y`, Richtung wird nach 10 px festgelegt, damit
-  vertikales Scrollen bleibt. Galerie, Karte, Links und Tabellen wischen nicht. Buttons kleben unten
-  (`.row.stick`), Pfeiltasten und Buttons nutzen dieselbe Animation (`swipeOut`).
+- Design "Nordisch" (Dez 2026, Entwurf als Design-Canvas): Sandton `#F2EFE8`, Seeblau `#1F5F8B`, Gruen `#1E6B42`,
+  Falunrot `#B23A2E`, Farben als CSS-Variablen in `base.html` (mit Dark Mode). Schriften Inter + Space Grotesk lokal
+  unter `app/static/fonts` (OFL, nichts von Google laden). Kopfzeile: Logo + runde Icon-Knoepfe Swipen/Favoriten/Etappen.
+- Swipen (`swipe.html`, Karte `#swipecard`): Foto fuellt die Karte (Hoehe ~ Bildschirm), unten auf dunklem Verlauf Titel,
+  Ort/Portal/Bewertung, 3 Eckdaten, Preis/Nacht + Gesamt, max. 4 Tags; Preisvorteil (`item.deal` aus `price_compare`)
+  als Schild oben links. Foto: links/rechts antippen = blaettern (Fortschrittsbalken), Mitte = Vollbild (dort wischen).
+  Pfeil hoch springt zu den Details (`#details`, Bereich unter der Karte: Eckdaten, Tags nach gut/Warnung/Info,
+  Preisvergleich, Lage, Beschreibung, Schlafaufteilung, Ausstattung). Touch-Wischen rechts = Gefaellt, links = Nein
+  (ab 28 % Breite, max. 120 px), Stempel GEFAELLT/NEIN auf dem Foto, Wegfliegen; `touch-action: pan-y`, Richtung nach
+  10 px festgelegt. Karte (Leaflet), Links, Knoepfe und Vollbild-Galerie wischen nicht. Runde Knoepfe kleben unten
+  (`.acts`: Nein, Beim Anbieter, Gefaellt), Pfeiltasten und Knoepfe nutzen dieselbe Animation (`swipeOut`).
 - Verfuegbarkeit der Favoriten: `app/availability.py` laeuft bei jedem Lauf zuletzt, fuer gemerkte Haeuser
   und ihre Duplikate (max. 60 pro Lauf). `Scraper.availability(row, windows, guests)` → je Zeitraum
   True/False/None; Zeitraeume = Etappe + 8 Nachbarwochen (±1–4 Wochen, gleicher Wochentag).
@@ -59,7 +66,7 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   Haus "vergeben" = bei diesem Portal nicht buchbar und bei keinem Duplikat frei (Hand: immer) → Favoriten
   unten, grau, Titel rot durchgestrichen, Stempel "Vergeben"; Preistabelle zeigt vergebene Portale rot.
   >= 75 % der bekannten Nachbarwochen (mind. 4) belegt → Tag "Fast ausgebucht". Live getestet Dez 2026.
-- Favoriten (`/liked`, `main.fav_groups`): gruppiert nach Etappe, je Etappe eine Leaflet-Karte (`.favmap`) mit
+- Favoriten (`/liked`, `main.fav_groups`, gleiches Farbschema, Aufbau unveraendert): gruppiert nach Etappe, je Etappe eine Leaflet-Karte (`.favmap`) mit
   nummerierten Pins; dieselbe Nummer steht als Kreis am Favoriten. Pin antippen = Popup (Bild, Preis, "Zum Favoriten"),
   Nummer am Favoriten antippen = Pin auf der Karte zeigen. Vergebene Pins grau. Karte antippen = Vollbild.
 - `diagnose.py` – Standalone-Skript (nur stdlib), speichert Roh-Antworten der Portale
