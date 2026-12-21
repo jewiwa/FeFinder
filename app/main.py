@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from apscheduler.schedulers.background import BackgroundScheduler
 from datetime import date
-from . import db, runner, tags, availability
+from . import db, runner, tags, availability, reviews
 from .scrapers.stugknuten import StugknutenScraper
 
 HOURS = int(os.environ.get("SCAN_INTERVAL_HOURS", "84"))
@@ -26,6 +26,7 @@ def price_text(item):
 
 templates.env.filters["dist"] = tags.dist_text
 templates.env.filters["price"] = price_text
+templates.env.filters["num"] = reviews.num_text
 
 def nights(leg):
     return max((date.fromisoformat(leg["checkout"]) - date.fromisoformat(leg["checkin"])).days, 1)
@@ -51,7 +52,7 @@ def enrich(row, leg=None, cut=None):
                 sleeping=det.get("sleeping") or [], amenities=det.get("amenities") or [],
                 location=det.get("location"), has_details=bool(det),
                 exact_location=det.get("exact_location", False), portal_tags=det.get("portal_tags") or [],
-                geo=json.loads(item.get("geo") or "null"))
+                geo=json.loads(item.get("geo") or "null"), reviews=det.get("reviews"))
     item["is_taken"], item["avail"] = availability.state(item)
     if leg:
         item["_per_night"] = tags.per_night(item, nights(leg))
@@ -101,7 +102,7 @@ def index(request: Request, leg: int | None = None):
 def alternatives(c, lid):
     """Dasselbe Haus bei anderen Portalen (fuer Preisvergleich und Links)."""
     return [dict(r) for r in c.execute(
-        "SELECT id,source,url,price_total,currency,avail,taken FROM listings WHERE dup_of=? ORDER BY price_total", (lid,))]
+        "SELECT id,source,url,price_total,currency,avail,taken,details FROM listings WHERE dup_of=? ORDER BY price_total", (lid,))]
 
 def avail_tags(item, others):
     """Vergeben/fast ausgebucht. Das Haus gilt als vergeben, wenn es bei diesem Portal nicht mehr buchbar ist
@@ -119,12 +120,25 @@ def avail_tags(item, others):
     elif a and a.get("free"):
         item["tags"].append((f"Noch frei (geprüft {a['checked'][8:10]}.{a['checked'][5:7]}.)", "good"))
 
+def review_summary(item, others):
+    """Bewertungen dieses Listings und seiner Duplikate zusammenfassen (app/reviews.py).
+    Teilnote unter 4,5 (z. B. Sauberkeit 3,3) → Warn-Tag."""
+    other = [(o["source"], json.loads(o.get("details") or "{}").get("reviews")) for o in others]
+    s = item["rv"] = reviews.summarize([(item["source"], item.get("reviews")), *other])
+    item["rv_line"] = reviews.short_line(s)
+    if s:
+        for w in s["weak"]:
+            if w["value"] < 4.5:
+                item["tags"].insert(0, (f"Bewertung {w['label']} nur {w['text']}", "warn"))
+                break
+
 def price_compare(item, others, leg):
     """Preise desselben Hauses bei allen Portalen vergleichen. item["prices"]: Liste nach Preis pro Nacht,
     mit Abstand zum guenstigsten. Gezaehlt werden nur Preise fuer die Reisedaten (Airbnb, Holidu);
     Stugknuten liefert nur einen Ab-Preis pro Woche und wird als Richtwert gezeigt.
     Ist ein anderes Portal deutlich guenstiger, kommt ein Tag dazu."""
     item["others"] = others
+    review_summary(item, others)
     avail_tags(item, others)
     if not others:
         return

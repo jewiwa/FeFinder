@@ -48,6 +48,32 @@ def _rating(o):
     r = o.get("rating") or {}
     return round(r["value"] / 20, 2) if r.get("value") else None   # Holidu: 0-100 → 0-5 Sterne
 
+# Teilnoten einzelner Bewertungen. HOST und LOCAL_SERVICE sind oft 1 bzw. leer (nicht bewertet) → weglassen
+REVIEW_CATS = {"CLEANLINESS": "Sauberkeit", "FURNISHINGS": "Ausstattung", "ACCOMMODATION": "Unterkunft",
+               "LOCATION": "Lage", "PRICE": "Preis-Leistung"}
+
+def _reviews(a):
+    """Bewertungen der Detailseite: Schnitt und Anzahl ueber alle Partner, dazu (meist nur 3) Texte.
+    Texte koennen getrennte Felder fuer Positives und Negatives haben."""
+    r = a.get("rating") or {}
+    count = r.get("count") or 0
+    if not count:
+        return None
+    texts, cats = [], {}
+    for x in a.get("reviews") or []:
+        if x.get("aggregated"):
+            continue   # Sammel-Eintrag eines Partners ohne Text
+        c = x.get("translatedComment") or x.get("comment") or {}
+        for d in x.get("ratingDetailsV2") or []:
+            if d.get("id") in REVIEW_CATS and d.get("rating"):
+                cats.setdefault(REVIEW_CATS[d["id"]], []).append(d["rating"])
+        if c.get("general") or c.get("positive") or c.get("negative"):
+            texts.append(dict(text=c.get("general") or "", pos=c.get("positive") or "", neg=c.get("negative") or "",
+                              score=x.get("rating"), date=(x.get("publishedAt") or "")[:7],
+                              lang=(c.get("language") or "").lower()))
+    return dict(avg=round(r["value"] / 20, 2) if r.get("value") else None, count=count,
+                categories=[[k, round(sum(v) / len(v), 1)] for k, v in cats.items()], texts=texts)
+
 ROOM_NAMES = {"Bedroom": "Schlafzimmer", "Living Room": "Wohnzimmer"}
 
 def parse_page(html, leg):
@@ -130,6 +156,7 @@ def parse_details(html):
         facts=facts, sleeping=sleeping, amenities=unique(amen), bedrooms=det.get("bedroomsCount"),
         location=loc.get("name"),
         lat=loc.get("lat"), lon=loc.get("lng"), exact_location=False,
+        reviews=_reviews(a),
     )
 
 class HoliduScraper(Scraper):

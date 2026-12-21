@@ -44,6 +44,15 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   Server: overpass-api.de, dann Spiegel. Tags "See 200 m" (gut <= 500 m, Info <= 2 km), "Laden 3 km"
   (Warnung > 15 km oder keiner); bei Airbnb "ca.", weil der Standort verschoben ist.
   Dez 2026 aus dem Cloud-Container nicht live testbar (overpass-api.de trennt, Spiegel ohne Datenbank).
+- Bewertungen: Detailseiten liefern `details.reviews` (avg, count, categories [[Label, Note]], texts [{text, pos, neg,
+  score, date, lang}], Airbnb zusaetzlich topics [{label, count, text}] und low_share). Airbnb: `pdpPresentation.quality`
+  (Schnitt, Kategorien, `reviewTags` = Airbnbs Themen-Saetze; Einzeltexte nur per JS → keine). Holidu: `apartment.rating`
+  (value 0–100) + meist nur 3 `reviews` (comment.general/positive/negative). Stugknuten: `pageProps.reviews` = alle
+  (Dez 2026: 64 von 64), meist Schwedisch, Teilnoten accuracy/cleanliness/location. Alte Details ohne Schluessel
+  "reviews" laedt der Runner einmal nach. `app/reviews.py` fasst beim Anzeigen zusammen (keine KI): Saetze/Teilsaetze
+  ("…, men …"), Themen (Lage, Sauberkeit, Betten, Waschmaschine …) und Kritik-/Lobwoerter je Sprache DE/EN/SV;
+  Duplikate fliessen mit ein. Anzeige "★ 4,7 von 5", Liste "Das fanden Gaeste gut/schlecht" mit Original-Zitaten
+  (Link "uebersetzen" = Google Translate), Teilnote < 4,5 → Warn-Tag. Kalibriert an 55 Stugknuten-Haeusern (Dez 2026).
 - Swipen (`base.html`, Karte `#swipecard`): Touch-Wischen rechts = Gefaellt, links = Nein (ab 28 % Breite,
   max. 120 px), mit Stempel und Wegfliegen; `touch-action: pan-y`, Richtung wird nach 10 px festgelegt, damit
   vertikales Scrollen bleibt. Galerie, Karte, Links und Tabellen wischen nicht. Buttons kleben unten

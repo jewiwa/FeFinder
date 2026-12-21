@@ -10,10 +10,12 @@
 {% if r.image %}<img src="{{r.image}}" alt="" style="width:100%;height:180px;object-fit:cover;display:block">{% endif %}
 <div class="b"><b class="ttl">{{r.title}}</b>
 <div class="mut">{{r.source}} · {{r|price}}</div>
+{% if r.rv_line %}<div class="mut">{{r.rv_line}}</div>{% endif %}
 {% if r.facts %}<div class="chips small">{% for f in r.facts %}<span>{{f}}</span>{% endfor %}</div>{% endif %}
 {% if r.tags %}<div class="tags">{% for t, kind in r.tags %}<span class="{{kind}}">{{'⚠ ' if kind == 'warn'}}{{t}}</span>{% endfor %}</div>{% endif %}
 <a href="{{r.url}}" target="_blank" rel="noopener">Öffnen</a> · {{r.images|length}} Bilder
 {% set item = r %}{% include "_prices.html" %}
+{% if r.rv %}<details><summary>Bewertungen zusammengefasst</summary>{% include "_reviews.html" %}</details>{% endif %}
 <form method="post" action="/taken/{{r.id}}" class="takenform">
 {% if r.taken is not none %}<span class="mut">Von Hand als {{'vergeben' if r.taken else 'frei'}} markiert ·</span>
 <button name="value" value="auto">Automatisch prüfen lassen</button>

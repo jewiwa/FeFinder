@@ -106,10 +106,15 @@ def save_details(c, listing_id, d):
     """Ergebnis der Detailseite speichern. Bilder ersetzen die (wenigen) Bilder aus der Suche.
     Status bleibt wie er ist."""
     imgs = d.pop("images", None)
-    if imgs:
+    old = c.execute("SELECT images FROM listings WHERE id=?", (listing_id,)).fetchone()
+    if imgs and (not old or old["images"] != json.dumps(imgs)):   # gleiche Bilder: Fotovergleich nicht neu rechnen
         c.execute("UPDATE listings SET images=?, image=?, img_hash=NULL WHERE id=?", (json.dumps(imgs), imgs[0], listing_id))
+    rv = d.get("reviews") or {}
+    if rv.get("avg"):   # Schnitt der Detailseite ist genauer als der aus der Suche (Stugknuten: ganze Sterne)
+        c.execute("UPDATE listings SET rating=? WHERE id=?", (rv["avg"], listing_id))
     if d.get("lat") is not None and d.get("lon") is not None:
         c.execute("UPDATE listings SET lat=?, lon=? WHERE id=?", (d["lat"], d["lon"], listing_id))
+    d.setdefault("reviews", None)   # Schluessel immer setzen: runner erkennt daran, dass Bewertungen geladen sind
     if d.get("bedrooms"):
         c.execute("UPDATE listings SET bedrooms=? WHERE id=?", (d["bedrooms"], listing_id))
     c.execute("UPDATE listings SET details=? WHERE id=?", (json.dumps(d, ensure_ascii=False), listing_id))

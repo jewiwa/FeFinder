@@ -84,11 +84,13 @@ def _availability():
 
 def _fetch_details():
     """Fuer neue und gemerkte Listings ohne Details die Detailseite laden (alle Bilder, Beschreibung,
-    Eckdaten). Abgelehnte werden nie mehr angezeigt und deshalb uebersprungen."""
+    Eckdaten, Bewertungen). Abgelehnte werden nie mehr angezeigt und deshalb uebersprungen.
+    Details von vor Dez 2026 ohne Schluessel "reviews" werden einmal nachgeladen."""
     by_name = {s.name: s for s in SCRAPERS}
     with db.conn() as c:
         rows = [dict(r) for r in c.execute(
-            "SELECT * FROM listings WHERE details IS NULL AND status!='rejected' ORDER BY status='liked' DESC, rating DESC")]
+            "SELECT * FROM listings WHERE (details IS NULL OR details NOT LIKE '%\"reviews\":%') AND status!='rejected' "
+            "ORDER BY details IS NULL DESC, status='liked' DESC, rating DESC")]
     has_details = {n for n, s in by_name.items() if type(s).details is not Scraper.details}
     rows = [r for r in rows if r["source"] in has_details][:MAX_DETAILS]
     stats = {}   # source -> [versucht, ok, erster Fehler]
