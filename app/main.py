@@ -227,7 +227,7 @@ def legs_page(request: Request):
         legs = [dict(r) for r in c.execute("SELECT * FROM legs ORDER BY checkin")]
         runs = [dict(r) for r in c.execute("SELECT * FROM runs ORDER BY id DESC LIMIT 15")]
     return templates.TemplateResponse(request, "legs.html", dict(
-        legs=legs, runs=runs, scan=runner.status, hours=HOURS, ai_model=ai.MODEL if ai.enabled() else None, next_run=sched.get_job("scan").next_run_time))
+        legs=legs, runs=runs, scan=runner.status, hours=HOURS, ai_cfg=ai.config(), next_run=sched.get_job("scan").next_run_time))
 
 @app.post("/legs")
 def add_leg(name: str = Form(...), location: str = Form(...), checkin: str = Form(...), checkout: str = Form(...),
@@ -264,3 +264,48 @@ def scan_now():
         runner.status.update(running=True, step="startet")   # sofort sichtbar nach dem Redirect
         sched.add_job(runner.run_all, id="manual", replace_existing=True, misfire_grace_time=None)
     return RedirectResponse("/legs", 303)
+
+def settings_page(request, **extra):
+    cfg = ai.config()
+    with db.conn() as c:
+        n_ai = c.execute("SELECT COUNT(*) FROM listings WHERE ai IS NOT NULL").fetchone()[0]
+    stored = db.get_settings("ai.")
+    return templates.TemplateResponse(request, "settings.html", dict(
+        cfg=cfg, enabled=ai.enabled(cfg), n_ai=n_ai, key_stored=bool(cfg["api_key"]),
+        from_env={k: not stored.get("ai." + k) and bool(os.environ.get(e))
+                  for k, e in (("base_url", "AI_BASE_URL"), ("api_key", "AI_API_KEY"), ("models", "AI_MODEL"))},
+        **extra))
+
+@app.get("/settings")
+def settings(request: Request):
+    return settings_page(request)
+
+@app.post("/settings")
+def save_settings(request: Request, base_url: str = Form(""), api_key: str = Form(""), models: str = Form(""),
+                  max_per_run: str = Form("150"), off: str = Form(""), clear_key: str = Form(""), action: str = Form("save")):
+    """KI-Einstellungen speichern. Leeres Key-Feld = gespeicherten Key behalten (er wird nie angezeigt)."""
+    vals = {"ai.base_url": base_url.strip(), "ai.models": "\n".join(m.strip() for m in models.splitlines() if m.strip()),
+            "ai.max_per_run": max_per_run.strip() or "150", "ai.off": "1" if off else ""}
+    if api_key.strip():
+        vals["ai.api_key"] = api_key.strip()
+    elif clear_key:
+        vals["ai.api_key"] = ""
+    db.set_settings(vals)
+    if action == "test":
+        cfg = ai.config()
+        if not (cfg["base_url"] and cfg["models"]):
+            return settings_page(request, msg="Für den Test Endpunkt und mindestens ein Modell eintragen.")
+        return settings_page(request, results=ai.test(cfg))
+    if action == "models":
+        try:
+            return settings_page(request, available=ai.list_models(ai.config()))
+        except Exception as e:
+            return settings_page(request, msg=f"Modelle konnten nicht geladen werden: {e}")
+    return settings_page(request, msg="Gespeichert. Die KI-Auswertung läuft beim nächsten Suchlauf.")
+
+@app.post("/settings/reset-ai")
+def reset_ai(request: Request):
+    """Alle KI-Ergebnisse verwerfen (z. B. nach Modellwechsel) → beim naechsten Lauf neu auswerten."""
+    with db.conn() as c:
+        c.execute("UPDATE listings SET ai=NULL")
+    return settings_page(request, msg="KI-Ergebnisse gelöscht. Sie werden beim nächsten Suchlauf neu erstellt.")

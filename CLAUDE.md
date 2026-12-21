@@ -53,11 +53,15 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   ("…, men …"), Themen (Lage, Sauberkeit, Betten, Waschmaschine …) und Kritik-/Lobwoerter je Sprache DE/EN/SV;
   Duplikate fliessen mit ein. Anzeige "★ 4,7 von 5", Liste "Das fanden Gaeste gut/schlecht" mit Original-Zitaten
   (Link "uebersetzen" = Google Translate), Teilnote < 4,5 → Warn-Tag. Kalibriert an 55 Stugknuten-Haeusern (Dez 2026).
-- KI (optional): `app/ai.py`, aktiv nur mit `AI_BASE_URL` + `AI_MODEL` (+ `AI_API_KEY`), OpenAI-kompatibel
-  (`/chat/completions`), bei uns OmniRoute (dahinter Google, OpenRouter). Laeuft nach Geo, vor Verfuegbarkeit:
+- KI (optional): `app/ai.py`, eingerichtet auf der Seite `/settings` (Tabelle `settings`, Schluessel `ai.*`: Endpunkt,
+  API-Key (nie angezeigt, leer = behalten), Modelle eins pro Zeile = Reserve-Reihenfolge, max. pro Lauf, Pause);
+  leere Felder fallen auf `AI_BASE_URL`/`AI_API_KEY`/`AI_MODEL`/`AI_MAX_PER_RUN` zurueck. OpenAI-kompatibel
+  (`/chat/completions`, `/models` fuer "Modelle laden"), bei uns OmniRoute (dahinter Google, OpenRouter).
+  "Speichern & testen" fragt jedes Modell kurz an. Laeuft nach Geo, vor Verfuegbarkeit:
   ein Aufruf pro Haupt-Listing (nicht abgelehnt), Eingabe = Details + Bewertungen inkl. Duplikate, Antwort-JSON
-  kurz/lob/kritik/hinweise/fakten → Spalte `ai` mit Hash der Eingabe (neu nur bei Aenderung, Modell- oder
-  `VERSION`-Wechsel). Max. `AI_MAX_PER_RUN` (150), nach 3 Fehlern ohne Erfolg Abbruch, Zeile "KI (<Modell>)" unter /legs.
+  kurz/lob/kritik/hinweise/fakten → Spalte `ai` mit Hash der Eingabe und genutztem Modell (neu nur bei
+  Aenderung oder `VERSION`-Wechsel; Modellwechsel → "Alles neu auswerten" auf /settings). Standard max. 150 pro Lauf,
+  nach 3 Fehlern ohne Erfolg Abbruch, Zeile "KI" unter /legs.
   Anzeige: KI-Kurzfassung ueber der Beschreibung, Lob/Kritik der KI statt Stichwort-Listen (diese aufklappbar).
   `tags._ai_tags`: KI-Fakten ergaenzen nur, wo die Stichwort-Regeln nichts gefunden haben.
 - Swipen (`base.html`, Karte `#swipecard`): Touch-Wischen rechts = Gefaellt, links = Nein (ab 28 % Breite,

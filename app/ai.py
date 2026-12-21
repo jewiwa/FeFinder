@@ -1,11 +1,14 @@
 """Optionale KI-Auswertung ueber einen OpenAI-kompatiblen Endpunkt (z. B. OmniRoute, OpenRouter, Ollama).
 
-Aktiv nur mit AI_BASE_URL und AI_MODEL (AI_API_KEY falls der Endpunkt einen verlangt). Ohne diese
-Variablen laeuft die App wie bisher mit den Stichwort-Regeln (tags.py, reviews.py).
+Einstellungen auf der Seite /settings (Tabelle settings, Schluessel ai.*): Endpunkt, API-Key, Modelle
+(eins pro Zeile; das erste wird gefragt, die weiteren nur, wenn das vorige scheitert), max. Haeuser pro Lauf.
+Nicht gesetzte Felder fallen auf die Umgebungsvariablen AI_BASE_URL, AI_API_KEY, AI_MODEL, AI_MAX_PER_RUN zurueck.
+Ohne Endpunkt und Modell laeuft die App wie bisher mit den Stichwort-Regeln (tags.py, reviews.py).
 
 Pro Haus (Haupt-Listing, nicht abgelehnt) EIN Aufruf mit Beschreibung, Eckdaten, Ausstattung und den
 Bewertungen des Hauses und seiner Duplikate. Antwort als JSON, gespeichert in Spalte `ai` zusammen mit
-einem Hash der Eingabe: Neu gefragt wird nur, wenn sich Beschreibung/Bewertungen aendern (oder das Modell).
+einem Hash der Eingabe: Neu gefragt wird nur, wenn sich Beschreibung/Bewertungen aendern (Modellwechsel:
+"Alles neu auswerten" auf /settings).
 Ergebnis: kurz (Kurzbeschreibung DE), lob/kritik (Bewertungen), hinweise, fakten (Waschmaschine,
 Endreinigung, Bettwaesche … → Tags, siehe tags.ai_tags)."""
 import hashlib, json, logging, os, re, time
@@ -15,15 +18,26 @@ from . import db
 
 log = logging.getLogger("ai")
 
-BASE_URL = os.environ.get("AI_BASE_URL", "").rstrip("/")      # z. B. http://192.168.1.10:20128/v1
-API_KEY = os.environ.get("AI_API_KEY", "")
-MODEL = os.environ.get("AI_MODEL", "")                         # Modellname wie in OmniRoute angelegt
-MAX_PER_RUN = int(os.environ.get("AI_MAX_PER_RUN", "150"))
 PAUSE = float(os.environ.get("AI_PAUSE_SECONDS", "1"))
 VERSION = 1   # erhoehen, wenn sich Prompt oder Antwortformat aendern → alles wird neu ausgewertet
 
-def enabled():
-    return bool(BASE_URL and MODEL)
+def config():
+    """Aktuelle KI-Einstellungen: Oberflaeche (DB) vor Umgebungsvariablen."""
+    st = db.get_settings("ai.")
+    def get(key, env, default=""):
+        v = st.get("ai." + key)
+        return v if v not in (None, "") else os.environ.get(env, default)
+    models = [m.strip() for m in re.split(r"[\n,]", get("models", "AI_MODEL")) if m.strip()]
+    try:
+        max_run = int(get("max_per_run", "AI_MAX_PER_RUN", "150"))
+    except ValueError:
+        max_run = 150
+    return dict(base_url=get("base_url", "AI_BASE_URL").strip().rstrip("/"), api_key=get("api_key", "AI_API_KEY").strip(),
+                models=models, max_per_run=max_run, off=st.get("ai.off") == "1")
+
+def enabled(cfg=None):
+    cfg = cfg or config()
+    return bool(cfg["base_url"] and cfg["models"] and not cfg["off"])
 
 PROMPT = """Du hilfst einer deutschen Familie (Reise mit {guests} Personen), Ferienhäuser in Schweden auszuwählen.
 Unten stehen Angaben zu EINEM Haus: Beschreibung des Anbieters, Eckdaten, Ausstattung und Gästebewertungen
@@ -89,7 +103,7 @@ def _input(row, others):
     return "\n\n".join(parts)
 
 def _hash(text):
-    return hashlib.sha1(f"{VERSION}|{MODEL}|{text}".encode()).hexdigest()[:16]
+    return hashlib.sha1(f"{VERSION}|{text}".encode()).hexdigest()[:16]
 
 def parse_json(content):
     """Erstes JSON-Objekt aus der Antwort (Modelle setzen gern ```json … ``` drumherum)."""
@@ -102,22 +116,50 @@ def parse_json(content):
     return dict(kurz=str(data.get("kurz") or "").strip(), **lists,
                 fakten={k: v for k, v in facts.items() if v is not None})
 
-def ask(prompt, client=None):
-    headers = {"Authorization": f"Bearer {API_KEY}"} if API_KEY else {}
-    body = dict(model=MODEL, temperature=0.2, messages=[{"role": "user", "content": prompt}])
-    c = client or httpx.Client(timeout=180)
-    try:
-        r = c.post(f"{BASE_URL}/chat/completions", json=body, headers=headers)
-        if r.status_code >= 400:
-            raise RuntimeError(f"HTTP {r.status_code}: {r.text[:200]}")
-        return r.json()["choices"][0]["message"]["content"]
-    finally:
-        if client is None:
-            c.close()
+def _headers(cfg):
+    return {"Authorization": f"Bearer {cfg['api_key']}"} if cfg["api_key"] else {}
+
+def ask(cfg, model, prompt, client):
+    body = dict(model=model, temperature=0.2, messages=[{"role": "user", "content": prompt}])
+    r = client.post(f"{cfg['base_url']}/chat/completions", json=body, headers=_headers(cfg))
+    if r.status_code >= 400:
+        raise RuntimeError(f"HTTP {r.status_code}: {r.text[:200]}")
+    return r.json()["choices"][0]["message"]["content"]
+
+def ask_json(cfg, prompt, client):
+    """Modelle der Reihe nach probieren, bis eines gueltiges JSON liefert. Liefert (Ergebnis, Modell)."""
+    errors = []
+    for model in cfg["models"]:
+        try:
+            return parse_json(ask(cfg, model, prompt, client)), model
+        except Exception as e:
+            errors.append(f"{model}: {e}")
+    raise RuntimeError(" | ".join(errors))
+
+def list_models(cfg):
+    """Modelle, die der Endpunkt anbietet (GET /models), fuer die Auswahl auf /settings."""
+    with httpx.Client(timeout=20) as c:
+        r = c.get(f"{cfg['base_url']}/models", headers=_headers(cfg))
+        r.raise_for_status()
+        return sorted(m.get("id") for m in r.json().get("data") or [] if m.get("id"))
+
+def test(cfg):
+    """Verbindungstest fuer /settings: je Modell eine Mini-Anfrage. Liefert Liste (Modell, ok, Text)."""
+    out = []
+    with httpx.Client(timeout=60) as c:
+        for model in cfg["models"]:
+            t = time.time()
+            try:
+                res = parse_json(ask(cfg, model, 'Antworte nur mit diesem JSON: {"kurz": "ok"}', c))
+                out.append((model, True, f"Antwort in {time.time() - t:.1f} s: {res.get('kurz') or 'ok'}"))
+            except Exception as e:
+                out.append((model, False, str(e)[:300]))
+    return out
 
 def run(status):
     """Haeuser ohne (aktuelle) KI-Auswertung abarbeiten. Liefert (versucht, ok, erster Fehler)."""
-    if not enabled():
+    cfg = config()
+    if not enabled(cfg):
         return 0, 0, None
     with db.conn() as c:
         rows = [dict(r) for r in c.execute(
@@ -133,12 +175,12 @@ def run(status):
     tried = ok = 0
     err = None
     with httpx.Client(timeout=180) as client:
-        for r, text in todo[:MAX_PER_RUN]:
+        for r, text in todo[:cfg["max_per_run"]]:
             tried += 1
-            status["step"] = f"KI-Auswertung {tried}/{min(len(todo), MAX_PER_RUN)}"
+            status["step"] = f"KI-Auswertung {tried}/{min(len(todo), cfg['max_per_run'])}"
             try:
-                res = parse_json(ask(PROMPT.format(guests=r.get("guests") or 5, data=text), client))
-                res.update(hash=_hash(text), model=MODEL, at=datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+                res, model = ask_json(cfg, PROMPT.format(guests=r.get("guests") or 5, data=text), client)
+                res.update(hash=_hash(text), model=model, at=datetime.now(timezone.utc).strftime("%Y-%m-%d"))
                 with db.conn() as c:
                     c.execute("UPDATE listings SET ai=? WHERE id=?", (json.dumps(res, ensure_ascii=False), r["id"]))
                 ok += 1

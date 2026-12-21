@@ -13,7 +13,7 @@
 <button disabled style="background:var(--mut)">Suche läuft … {{scan.step}}</button>
 {% else %}<form method="post" action="/scan"><button style="background:var(--ac)">Jetzt suchen</button></form>{% endif %}
 <p class="mut">Automatisch alle {{hours}} Stunden{% if next_run %}, nächster Lauf: {{next_run.astimezone().strftime('%d.%m.%Y %H:%M')}}{% endif %}
- · KI-Auswertung: {{('an (' ~ ai_model ~ ')') if ai_model else 'aus (AI_BASE_URL/AI_MODEL nicht gesetzt)'}}</p>
+ · KI-Auswertung: <a href="/settings">{{('an (' ~ ai_cfg.models|join(', ') ~ ')') if ai_cfg.base_url and ai_cfg.models and not ai_cfg.off else 'aus'}}</a></p>
 <h2>Etappen</h2>
 {% for l in legs %}<div class="card" style="margin-bottom:8px"><div class="b"><b>{{l.name}}</b> – {{l.location}}
 <div class="mut">{{l.checkin}} bis {{l.checkout}} · {{l.guests}} Gäste · ab {{l.min_bedrooms}} Schlafzimmer{% if l.max_price_per_night %} · max {{l.max_price_per_night|int}} €/Nacht{% endif %}</div>

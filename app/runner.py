@@ -72,7 +72,7 @@ def _geo():
                       ("OpenStreetMap", None, tried, ok, err))
 
 def _ai():
-    """Optionale KI-Auswertung (nur mit AI_BASE_URL/AI_MODEL), einmal pro Haus bzw. bei geaenderten Daten."""
+    """Optionale KI-Auswertung (nur wenn unter /settings bzw. per Umgebungsvariablen eingerichtet), einmal pro Haus bzw. bei geaenderten Daten."""
     try:
         tried, ok, err = ai.run(status)
     except Exception as e:
@@ -81,7 +81,7 @@ def _ai():
     if tried or err:
         with db.conn() as c:
             c.execute("INSERT INTO runs(source,leg_id,found,new,error) VALUES(?,?,?,?,?)",
-                      (f"KI ({ai.MODEL})", None, tried, ok, err))
+                      ("KI", None, tried, ok, err))
 
 def _availability():
     """Favoriten: noch frei im Etappenzeitraum? Wie voll sind die Wochen drumherum?"""

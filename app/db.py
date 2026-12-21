@@ -39,6 +39,9 @@ CREATE TABLE IF NOT EXISTS listings (
   status TEXT DEFAULT 'new',   -- new | liked | rejected
   UNIQUE(leg_id, source, external_id)
 );
+CREATE TABLE IF NOT EXISTS settings (   -- Einstellungen aus der Oberflaeche (/settings), z. B. KI
+  key TEXT PRIMARY KEY, value TEXT
+);
 CREATE TABLE IF NOT EXISTS runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   started TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -120,3 +123,12 @@ def save_details(c, listing_id, d):
     if d.get("bedrooms"):
         c.execute("UPDATE listings SET bedrooms=? WHERE id=?", (d["bedrooms"], listing_id))
     c.execute("UPDATE listings SET details=? WHERE id=?", (json.dumps(d, ensure_ascii=False), listing_id))
+
+def get_settings(prefix=""):
+    with conn() as c:
+        return {r["key"]: r["value"] for r in c.execute("SELECT key, value FROM settings WHERE key LIKE ?", (prefix + "%",))}
+
+def set_settings(values):
+    with conn() as c:
+        for k, v in values.items():
+            c.execute("INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (k, v))
