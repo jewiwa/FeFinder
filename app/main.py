@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from apscheduler.schedulers.background import BackgroundScheduler
 from datetime import date
-from . import db, runner, tags, availability, reviews
+from . import db, runner, tags, availability, reviews, ai
 from .scrapers.stugknuten import StugknutenScraper
 
 HOURS = int(os.environ.get("SCAN_INTERVAL_HOURS", "84"))
@@ -52,7 +52,8 @@ def enrich(row, leg=None, cut=None):
                 sleeping=det.get("sleeping") or [], amenities=det.get("amenities") or [],
                 location=det.get("location"), has_details=bool(det),
                 exact_location=det.get("exact_location", False), portal_tags=det.get("portal_tags") or [],
-                geo=json.loads(item.get("geo") or "null"), reviews=det.get("reviews"))
+                geo=json.loads(item.get("geo") or "null"), reviews=det.get("reviews"),
+                ai=json.loads(item.get("ai") or "null"))
     item["is_taken"], item["avail"] = availability.state(item)
     if leg:
         item["_per_night"] = tags.per_night(item, nights(leg))
@@ -226,7 +227,7 @@ def legs_page(request: Request):
         legs = [dict(r) for r in c.execute("SELECT * FROM legs ORDER BY checkin")]
         runs = [dict(r) for r in c.execute("SELECT * FROM runs ORDER BY id DESC LIMIT 15")]
     return templates.TemplateResponse(request, "legs.html", dict(
-        legs=legs, runs=runs, scan=runner.status, hours=HOURS, next_run=sched.get_job("scan").next_run_time))
+        legs=legs, runs=runs, scan=runner.status, hours=HOURS, ai_model=ai.MODEL if ai.enabled() else None, next_run=sched.get_job("scan").next_run_time))
 
 @app.post("/legs")
 def add_leg(name: str = Form(...), location: str = Form(...), checkin: str = Form(...), checkout: str = Form(...),

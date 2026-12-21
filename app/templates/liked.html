@@ -15,6 +15,7 @@
 {% if r.tags %}<div class="tags">{% for t, kind in r.tags %}<span class="{{kind}}">{{'⚠ ' if kind == 'warn'}}{{t}}</span>{% endfor %}</div>{% endif %}
 <a href="{{r.url}}" target="_blank" rel="noopener">Öffnen</a> · {{r.images|length}} Bilder
 {% set item = r %}{% include "_prices.html" %}
+{% if r.ai and r.ai.kurz %}<p class="aibox">{{r.ai.kurz}}</p>{% endif %}
 {% if r.rv %}<details><summary>Bewertungen zusammengefasst</summary>{% include "_reviews.html" %}</details>{% endif %}
 <form method="post" action="/taken/{{r.id}}" class="takenform">
 {% if r.taken is not none %}<span class="mut">Von Hand als {{'vergeben' if r.taken else 'frei'}} markiert ·</span>

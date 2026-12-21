@@ -1,5 +1,5 @@
 import logging, threading
-from . import db, dedupe, geo, availability
+from . import db, dedupe, geo, availability, ai
 from .scrapers import SCRAPERS
 from .scrapers.base import Scraper
 
@@ -44,6 +44,7 @@ def _run():
     _fetch_details()
     _dedupe()
     _geo()
+    _ai()
     _availability()
 
 def _dedupe():
@@ -69,6 +70,18 @@ def _geo():
         with db.conn() as c:
             c.execute("INSERT INTO runs(source,leg_id,found,new,error) VALUES(?,?,?,?,?)",
                       ("OpenStreetMap", None, tried, ok, err))
+
+def _ai():
+    """Optionale KI-Auswertung (nur mit AI_BASE_URL/AI_MODEL), einmal pro Haus bzw. bei geaenderten Daten."""
+    try:
+        tried, ok, err = ai.run(status)
+    except Exception as e:
+        tried, ok, err = 0, 0, str(e)
+        log.warning("KI-Auswertung fehlgeschlagen: %s", e)
+    if tried or err:
+        with db.conn() as c:
+            c.execute("INSERT INTO runs(source,leg_id,found,new,error) VALUES(?,?,?,?,?)",
+                      (f"KI ({ai.MODEL})", None, tried, ok, err))
 
 def _availability():
     """Favoriten: noch frei im Etappenzeitraum? Wie voll sind die Wochen drumherum?"""

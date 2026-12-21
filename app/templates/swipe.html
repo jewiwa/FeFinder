@@ -22,6 +22,9 @@
 {% if item.tags %}<div class="tags">{% for t, kind in item.tags %}<span class="{{kind}}">{{'⚠ ' if kind == 'warn'}}{{t}}</span>{% endfor %}</div>{% endif %}
 {% include "_prices.html" %}
 <p class="mut">{{item.description or ''}}</p>
+{% if item.ai and item.ai.kurz %}<div class="aibox"><p>{{item.ai.kurz}}</p>
+{% if item.ai.hinweise %}<ul>{% for h in item.ai.hinweise %}<li>{{h}}</li>{% endfor %}</ul>{% endif %}
+<span class="mut small">KI-Kurzfassung</span></div>{% endif %}
 {% if item.long_description %}
 <div class="desc" id="desc">{{item.long_description}}</div>
 <button type="button" class="more" id="more" hidden>Mehr lesen</button>

@@ -4,6 +4,11 @@
 {% if s.portals|length > 1 %}<div class="mut">Auch: {% for p in s.portals[1:] %}{{p.source}} ★ {{p.avg_text}} von 5 ({{p.count}}){{', ' if not loop.last}}{% endfor %}</div>{% endif %}
 {% if s.categories %}<div class="chips small">{% for c in s.categories %}<span class="{{'weak' if c.weak}}">{{c.label}} {{c.text}}</span>{% endfor %}</div>{% endif %}
 {% if s.summary %}<p class="rvsum">{{s.summary}}</p>{% endif %}
+{% set k = item.ai %}{% if k and (k.lob or k.kritik) %}
+<div class="rv ai">
+<div class="pro"><b>👍 Das fanden Gäste gut</b>{% if k.lob %}<ul>{% for x in k.lob %}<li>{{x}}</li>{% endfor %}</ul>{% else %}<p class="mut">Nichts Besonderes erwähnt.</p>{% endif %}</div>
+<div class="con"><b>👎 Das fanden Gäste schlecht</b><ul>{% for w in s.weak %}<li><b>{{w.label}}</b> nur {{w.text}} von 5</li>{% endfor %}{% for x in k.kritik %}<li>{{x}}</li>{% endfor %}</ul>{% if not k.kritik and not s.weak %}<p class="mut">Keine Kritik gefunden.</p>{% endif %}</div></div>
+<details><summary>Stichwort-Auswertung mit Zitaten</summary>
 <div class="rv">
 {% if s.topics or s.praise %}<div class="pro"><b>👍 Das fanden Gäste gut</b><ul>
 {% for t in s.topics %}<li><b>{{t.label}}</b>{% if t.count %} <span class="mut">({{t.count}}×)</span>{% endif %}: {{t.text}}</li>{% endfor %}
@@ -16,7 +21,22 @@
 {% for c in s.critique %}<li><b>{{c.label}}</b> <span class="mut">({{c.n}}×)</span>:{% for q in c.quotes %} „{{q.text}}“{% if q.url %} <a href="{{q.url}}" target="_blank" rel="noopener" class="tr">übersetzen</a>{% endif %}{{';' if not loop.last}}{% endfor %}</li>{% endfor %}
 </ul>{% else %}<p class="mut">Keine Kritik gefunden{{' (nur Durchschnittswerte, keine Texte)' if not s.n_texts}}.</p>{% endif %}
 </div></div>
+</details>
+{% else %}
+<div class="rv">
+{% if s.topics or s.praise %}<div class="pro"><b>👍 Das fanden Gäste gut</b><ul>
+{% for t in s.topics %}<li><b>{{t.label}}</b>{% if t.count %} <span class="mut">({{t.count}}×)</span>{% endif %}: {{t.text}}</li>{% endfor %}
+{% for p in s.praise %}<li><b>{{p.label}}</b> <span class="mut">({{p.n}}×)</span>{% if p.quotes %}: „{{p.quotes[0].text}}“{% if p.quotes[0].url %} <a href="{{p.quotes[0].url}}" target="_blank" rel="noopener" class="tr">übersetzen</a>{% endif %}{% endif %}</li>{% endfor %}
+</ul></div>{% endif %}
+<div class="con"><b>👎 Das fanden Gäste schlecht</b>
+{% if s.critique or s.weak or s.low_share %}<ul>
+{% for w in s.weak %}<li><b>{{w.label}}</b> nur {{w.text}} von 5{% if s.portals|length > 1 %} <span class="mut">({{w.src}})</span>{% endif %}</li>{% endfor %}
+{% if s.low_share >= 0.02 %}<li>{{'%.0f'|format(s.low_share * 100)}} % der Gäste gaben 3 Sterne oder weniger</li>{% endif %}
+{% for c in s.critique %}<li><b>{{c.label}}</b> <span class="mut">({{c.n}}×)</span>:{% for q in c.quotes %} „{{q.text}}“{% if q.url %} <a href="{{q.url}}" target="_blank" rel="noopener" class="tr">übersetzen</a>{% endif %}{{';' if not loop.last}}{% endfor %}</li>{% endfor %}
+</ul>{% else %}<p class="mut">Keine Kritik gefunden{{' (nur Durchschnittswerte, keine Texte)' if not s.n_texts}}.</p>{% endif %}
+</div></div>
+{% endif %}
 {% if s.n_texts %}<details><summary>Bewertungstexte ({{s.texts|length}}{{' von %d'|format(s.n_texts) if s.n_texts > s.texts|length}})</summary>
 <ul class="rvtexts">{% for t in s.texts %}<li>{% if t.score %}<span class="mut">★ {{t.score|int if t.score == t.score|int else t.score|num}}{{' · ' ~ t.date if t.date}}</span> {% endif %}{{t.text}}{% if t.pos %} <span class="ok">+ {{t.pos}}</span>{% endif %}{% if t.neg %} <span class="bad">− {{t.neg}}</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}
-<p class="mut small">Zusammenfassung automatisch aus Stichworten (DE/EN/SV){{', Themen-Sätze von Airbnb' if s.topics}}.{% if s.n_texts and s.n_texts < s.count %} Ausgewertet: {{s.n_texts}} Texte von {{s.count}} Bewertungen.{% endif %}</p>
+<p class="mut small">{% if k and (k.lob or k.kritik) %}Zusammenfassung per KI ({{k.model}}, {{k.at}}), Stichwort-Auswertung aufklappbar{% else %}Zusammenfassung automatisch aus Stichworten (DE/EN/SV){% endif %}{{', Themen-Sätze von Airbnb' if s.topics}}.{% if s.n_texts and s.n_texts < s.count %} Ausgewertet: {{s.n_texts}} Texte von {{s.count}} Bewertungen.{% endif %}</p>
 {% endif %}

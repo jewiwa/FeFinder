@@ -53,6 +53,13 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   ("…, men …"), Themen (Lage, Sauberkeit, Betten, Waschmaschine …) und Kritik-/Lobwoerter je Sprache DE/EN/SV;
   Duplikate fliessen mit ein. Anzeige "★ 4,7 von 5", Liste "Das fanden Gaeste gut/schlecht" mit Original-Zitaten
   (Link "uebersetzen" = Google Translate), Teilnote < 4,5 → Warn-Tag. Kalibriert an 55 Stugknuten-Haeusern (Dez 2026).
+- KI (optional): `app/ai.py`, aktiv nur mit `AI_BASE_URL` + `AI_MODEL` (+ `AI_API_KEY`), OpenAI-kompatibel
+  (`/chat/completions`), bei uns OmniRoute (dahinter Google, OpenRouter). Laeuft nach Geo, vor Verfuegbarkeit:
+  ein Aufruf pro Haupt-Listing (nicht abgelehnt), Eingabe = Details + Bewertungen inkl. Duplikate, Antwort-JSON
+  kurz/lob/kritik/hinweise/fakten → Spalte `ai` mit Hash der Eingabe (neu nur bei Aenderung, Modell- oder
+  `VERSION`-Wechsel). Max. `AI_MAX_PER_RUN` (150), nach 3 Fehlern ohne Erfolg Abbruch, Zeile "KI (<Modell>)" unter /legs.
+  Anzeige: KI-Kurzfassung ueber der Beschreibung, Lob/Kritik der KI statt Stichwort-Listen (diese aufklappbar).
+  `tags._ai_tags`: KI-Fakten ergaenzen nur, wo die Stichwort-Regeln nichts gefunden haben.
 - Swipen (`base.html`, Karte `#swipecard`): Touch-Wischen rechts = Gefaellt, links = Nein (ab 28 % Breite,
   max. 120 px), mit Stempel und Wegfliegen; `touch-action: pan-y`, Richtung wird nach 10 px festgelegt, damit
   vertikales Scrollen bleibt. Galerie, Karte, Links und Tabellen wischen nicht. Buttons kleben unten
