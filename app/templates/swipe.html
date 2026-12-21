@@ -21,7 +21,7 @@
 <div class="ov">
   <div class="ttlrow"><div>
     <h1>{{item.title}}</h1>
-    <div class="meta">{{item.location ~ ' · ' if item.location}}{{item.source}}{{' · ★ ' ~ item.rating if item.rating}}</div>
+    <div class="meta">{{item.location ~ ' · ' if item.location}}{{item.source}}{{(' · ★ ' ~ item.rv.avg_text) if item.rv else (' · ★ ' ~ item.rating|num if item.rating)}}</div>
   </div>
   <a class="up" href="#details" aria-label="Details anzeigen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></a></div>
   <div class="meta">{% if item.facts %}{{item.facts[:3]|join(' · ')}}{% else %}{{item.bedrooms or '?'}} Schlafzimmer{% endif %}</div>
@@ -52,11 +52,15 @@
 {% if item.geo.water_m is not none %}nächstes Gewässer {{item.geo.water_name or item.geo.water_kind}} {{ca}}{{item.geo.water_m|dist}}{% else %}kein See im Umkreis von {{item.geo.water_radius // 1000}} km{% endif %} ·
 {% if item.geo.shop_m is not none %}Laden {{item.geo.shop_name or ''}} {{ca}}{{item.geo.shop_m|dist}}{% else %}kein Laden im Umkreis von {{item.geo.shop_radius // 1000}} km{% endif %}</div>{% endif %}
 </section>{% endif %}
+{% if item.ai and item.ai.kurz %}<section><div class="aibox"><p>{{item.ai.kurz}}</p>
+{% if item.ai.hinweise %}<ul>{% for h in item.ai.hinweise %}<li>{{h}}</li>{% endfor %}</ul>{% endif %}
+<span class="mut small">KI-Kurzfassung</span></div></section>{% endif %}
 {% if item.description or item.long_description %}<section><h2>Beschreibung</h2>
 {% if item.description %}<p class="mut" style="margin-top:0">{{item.description}}</p>{% endif %}
 {% if item.long_description %}<div class="desc" id="desc">{{item.long_description}}</div>
 <button type="button" class="more" id="more" hidden>Mehr lesen</button>{% endif %}
 </section>{% endif %}
+{% if item.rv %}<section class="reviews">{% include "_reviews.html" %}</section>{% endif %}
 {% if item.sleeping %}<section><h2>Schlafaufteilung</h2><ul class="boxes">{% for s in item.sleeping %}<li>{{s}}</li>{% endfor %}</ul></section>{% endif %}
 {% if item.amenities %}<section><details><summary>Ausstattung ({{item.amenities|length}})</summary>
 <div class="chips small">{% for a in item.amenities %}<span>{{a}}</span>{% endfor %}</div></details></section>{% endif %}

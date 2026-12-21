@@ -36,18 +36,40 @@ def img(url, w=1200, h=900):
 def _num(x):
     return f"{x:,.0f}".replace(",", ".")
 
-def _cottage(html):
+def _page_props(html):
     m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
     if not m:
         raise RuntimeError("Stugknuten-Detail: kein __NEXT_DATA__ gefunden")
     props = json.loads(m.group(1))["props"]
-    return ((props.get("initialProps") or {}).get("pageProps") or {}).get("cottage") \
-        or ((props.get("pageProps") or {}).get("cottage"))
+    ip = (props.get("initialProps") or {}).get("pageProps") or {}
+    return ip if ip.get("cottage") else (props.get("pageProps") or {})
+
+def _cottage(html):
+    return _page_props(html).get("cottage")
+
+REVIEW_CATS = {"accuracy": "Genauigkeit der Angaben", "cleanliness": "Sauberkeit", "location": "Lage"}
+MAX_TEXTS = 60
+
+def _reviews(pp):
+    """pageProps.reviews: alle Bewertungen (Dez 2026: 64 von 64) mit score 1–5, Teilnoten und Text (meist Schwedisch)."""
+    rv = [r for r in pp.get("reviews") or [] if r.get("score")]
+    if not rv:
+        return None
+    rv.sort(key=lambda r: r.get("reviewed_at") or "", reverse=True)
+    cats = []
+    for k, label in REVIEW_CATS.items():
+        v = [r[k] for r in rv if r.get(k)]
+        if v:
+            cats.append([label, round(sum(v) / len(v), 1)])
+    texts = [dict(text=r["body"].strip(), score=r["score"], date=(r.get("reviewed_at") or "")[:7])
+             for r in rv if (r.get("body") or "").strip()][:MAX_TEXTS]
+    return dict(avg=round(sum(r["score"] for r in rv) / len(rv), 2), count=len(rv), categories=cats, texts=texts)
 
 def parse_details(html):
     """Detailseite /en/holiday-home/<id>: pageProps.cottage mit allen Bildern, Beschreibung,
-    Betten, Flaeche, Ausstattung und Preisspanne."""
-    c = _cottage(html)
+    Betten, Flaeche, Ausstattung und Preisspanne; pageProps.reviews mit den Bewertungen."""
+    pp = _page_props(html)
+    c = pp.get("cottage")
     if not c:
         raise RuntimeError("Stugknuten-Detail: kein cottage im JSON")
     facts = []
@@ -73,6 +95,7 @@ def parse_details(html):
         facts=facts, sleeping=[], amenities=unique(amen), bedrooms=None,
         lat=c.get("lat"), lon=c.get("lng"), exact_location=not c.get("hide_location"),
         location=", ".join([x["name"] for x in c.get("cities") or [] if x.get("type") == "CITY"][:3]) or None,
+        reviews=_reviews(pp),
     )
 
 def parse_page(html):

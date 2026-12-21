@@ -1,5 +1,5 @@
 import logging, threading
-from . import db, dedupe, geo, availability
+from . import db, dedupe, geo, availability, ai
 from .scrapers import SCRAPERS
 from .scrapers.base import Scraper
 
@@ -44,6 +44,7 @@ def _run():
     _fetch_details()
     _dedupe()
     _geo()
+    _ai()
     _availability()
 
 def _dedupe():
@@ -70,6 +71,18 @@ def _geo():
             c.execute("INSERT INTO runs(source,leg_id,found,new,error) VALUES(?,?,?,?,?)",
                       ("OpenStreetMap", None, tried, ok, err))
 
+def _ai():
+    """Optionale KI-Auswertung (nur wenn unter /settings bzw. per Umgebungsvariablen eingerichtet), einmal pro Haus bzw. bei geaenderten Daten."""
+    try:
+        tried, ok, err = ai.run(status)
+    except Exception as e:
+        tried, ok, err = 0, 0, str(e)
+        log.warning("KI-Auswertung fehlgeschlagen: %s", e)
+    if tried or err:
+        with db.conn() as c:
+            c.execute("INSERT INTO runs(source,leg_id,found,new,error) VALUES(?,?,?,?,?)",
+                      ("KI", None, tried, ok, err))
+
 def _availability():
     """Favoriten: noch frei im Etappenzeitraum? Wie voll sind die Wochen drumherum?"""
     try:
@@ -84,11 +97,13 @@ def _availability():
 
 def _fetch_details():
     """Fuer neue und gemerkte Listings ohne Details die Detailseite laden (alle Bilder, Beschreibung,
-    Eckdaten). Abgelehnte werden nie mehr angezeigt und deshalb uebersprungen."""
+    Eckdaten, Bewertungen). Abgelehnte werden nie mehr angezeigt und deshalb uebersprungen.
+    Details von vor Dez 2026 ohne Schluessel "reviews" werden einmal nachgeladen."""
     by_name = {s.name: s for s in SCRAPERS}
     with db.conn() as c:
         rows = [dict(r) for r in c.execute(
-            "SELECT * FROM listings WHERE details IS NULL AND status!='rejected' ORDER BY status='liked' DESC, rating DESC")]
+            "SELECT * FROM listings WHERE (details IS NULL OR details NOT LIKE '%\"reviews\":%') AND status!='rejected' "
+            "ORDER BY details IS NULL DESC, status='liked' DESC, rating DESC")]
     has_details = {n for n, s in by_name.items() if type(s).details is not Scraper.details}
     rows = [r for r in rows if r["source"] in has_details][:MAX_DETAILS]
     stats = {}   # source -> [versucht, ok, erster Fehler]

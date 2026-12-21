@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% block c %}<h2>Einstellungen</h2>
+<h3>KI-Auswertung</h3>
+<p class="mut">Optional. Schreibt pro Haus eine Kurzfassung, fasst die Bewertungen auf Deutsch zusammen (gut/schlecht)
+und ergänzt Tags wie Waschmaschine, Endreinigung oder Bettwäsche. Jeder OpenAI-kompatible Endpunkt geht
+(OmniRoute, OpenRouter, Ollama …). Status: <b>{{'an' if enabled else 'aus'}}</b> · {{n_ai}} Häuser ausgewertet.</p>
+{% if msg %}<p class="note">{{msg}}</p>{% endif %}
+{% if results %}<div class="note"><b>Verbindungstest</b><ul>{% for m, ok, text in results %}
+<li>{{'✅' if ok else '❌'}} <b>{{m}}</b>: {{text}}</li>{% endfor %}</ul></div>{% endif %}
+<form method="post" action="/settings" class="settings">
+<label>Endpunkt (Basis-URL mit /v1)<input name="base_url" value="{{cfg.base_url}}" placeholder="http://192.168.1.10:20128/v1">
+{% if from_env.base_url %}<span class="mut small">aus Container-Variable AI_BASE_URL</span>{% endif %}</label>
+<label>API-Key<input name="api_key" type="password" autocomplete="off" placeholder="{{'gespeichert – leer lassen zum Behalten' if key_stored else 'falls der Endpunkt einen verlangt'}}">
+{% if from_env.api_key %}<span class="mut small">aus Container-Variable AI_API_KEY</span>{% endif %}</label>
+{% if key_stored and not from_env.api_key %}<label class="small" style="margin-top:-6px"><input type="checkbox" name="clear_key" value="1" style="width:auto"> gespeicherten Key löschen</label>{% endif %}
+<label>Modelle (eins pro Zeile)
+<textarea name="models" rows="4" placeholder="gemini/gemini-2.5-flash&#10;openrouter/…">{{cfg.models|join('\n')}}</textarea>
+<span class="mut small">Das erste Modell wird gefragt; die weiteren nur, wenn das vorige scheitert (Fehler oder ungültige Antwort).
+{% if from_env.models %} Aus Container-Variable AI_MODEL.{% endif %}</span></label>
+{% if available %}<details open><summary>{{available|length}} Modelle beim Endpunkt (antippen = übernehmen)</summary>
+<div class="chips small">{% for m in available %}<span class="pick" data-m="{{m}}">{{m}}</span>{% endfor %}</div></details>{% endif %}
+<label>Max. Häuser pro Suchlauf<input name="max_per_run" type="number" min="1" value="{{cfg.max_per_run}}"></label>
+<label style="display:block;margin:8px 0"><input type="checkbox" name="off" value="1" style="width:auto" {{'checked' if cfg.off}}> KI-Auswertung pausieren</label>
+<div class="row3">
+<button name="action" value="save" class="y">Speichern</button>
+<button name="action" value="test" style="background:var(--ac)">Speichern &amp; testen</button>
+<button name="action" value="models" style="background:var(--mut)">Modelle laden</button>
+</div></form>
+<form method="post" action="/settings/reset-ai" onsubmit="return confirm('Alle KI-Ergebnisse löschen? Sie werden beim nächsten Suchlauf neu erstellt (kostet API-Aufrufe).')">
+<button class="n" style="padding:8px;font-size:14px;margin-top:16px">Alles neu auswerten (z. B. nach Modellwechsel)</button></form>
+<p class="mut small">Der API-Key wird in der Datenbank im Datenverzeichnis gespeichert und nie angezeigt. Die App hat kein Login –
+jeder im Heimnetz kann diese Seite öffnen und Endpunkt oder Modelle ändern.</p>
+<script>
+document.querySelectorAll('.pick').forEach(el => el.addEventListener('click', () => {
+  const ta = document.querySelector('textarea[name=models]'), lines = ta.value.split('\n').map(s => s.trim()).filter(Boolean);
+  if (!lines.includes(el.dataset.m)) { lines.push(el.dataset.m); ta.value = lines.join('\n'); }
+  el.style.opacity = .5;
+}));
+</script>
+{% endblock %}

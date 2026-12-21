@@ -44,14 +44,34 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   Server: overpass-api.de, dann Spiegel. Tags "See 200 m" (gut <= 500 m, Info <= 2 km), "Laden 3 km"
   (Warnung > 15 km oder keiner); bei Airbnb "ca.", weil der Standort verschoben ist.
   Dez 2026 aus dem Cloud-Container nicht live testbar (overpass-api.de trennt, Spiegel ohne Datenbank).
+- Bewertungen: Detailseiten liefern `details.reviews` (avg, count, categories [[Label, Note]], texts [{text, pos, neg,
+  score, date, lang}], Airbnb zusaetzlich topics [{label, count, text}] und low_share). Airbnb: `pdpPresentation.quality`
+  (Schnitt, Kategorien, `reviewTags` = Airbnbs Themen-Saetze; Einzeltexte nur per JS → keine). Holidu: `apartment.rating`
+  (value 0–100) + meist nur 3 `reviews` (comment.general/positive/negative). Stugknuten: `pageProps.reviews` = alle
+  (Dez 2026: 64 von 64), meist Schwedisch, Teilnoten accuracy/cleanliness/location. Alte Details ohne Schluessel
+  "reviews" laedt der Runner einmal nach. `app/reviews.py` fasst beim Anzeigen zusammen (keine KI): Saetze/Teilsaetze
+  ("…, men …"), Themen (Lage, Sauberkeit, Betten, Waschmaschine …) und Kritik-/Lobwoerter je Sprache DE/EN/SV;
+  Duplikate fliessen mit ein. Anzeige "★ 4,7 von 5", Liste "Das fanden Gaeste gut/schlecht" mit Original-Zitaten
+  (Link "uebersetzen" = Google Translate), Teilnote < 4,5 → Warn-Tag. Kalibriert an 55 Stugknuten-Haeusern (Dez 2026).
+- KI (optional): `app/ai.py`, eingerichtet auf der Seite `/settings` (Tabelle `settings`, Schluessel `ai.*`: Endpunkt,
+  API-Key (nie angezeigt, leer = behalten), Modelle eins pro Zeile = Reserve-Reihenfolge, max. pro Lauf, Pause);
+  leere Felder fallen auf `AI_BASE_URL`/`AI_API_KEY`/`AI_MODEL`/`AI_MAX_PER_RUN` zurueck. OpenAI-kompatibel
+  (`/chat/completions`, `/models` fuer "Modelle laden"), bei uns OmniRoute (dahinter Google, OpenRouter).
+  "Speichern & testen" fragt jedes Modell kurz an. Laeuft nach Geo, vor Verfuegbarkeit:
+  ein Aufruf pro Haupt-Listing (nicht abgelehnt), Eingabe = Details + Bewertungen inkl. Duplikate, Antwort-JSON
+  kurz/lob/kritik/hinweise/fakten → Spalte `ai` mit Hash der Eingabe und genutztem Modell (neu nur bei
+  Aenderung oder `VERSION`-Wechsel; Modellwechsel → "Alles neu auswerten" auf /settings). Standard max. 150 pro Lauf,
+  nach 3 Fehlern ohne Erfolg Abbruch, Zeile "KI" unter /legs.
+  Anzeige: KI-Kurzfassung ueber der Beschreibung, Lob/Kritik der KI statt Stichwort-Listen (diese aufklappbar).
+  `tags._ai_tags`: KI-Fakten ergaenzen nur, wo die Stichwort-Regeln nichts gefunden haben.
 - Design "Nordisch" (Dez 2026, Entwurf als Design-Canvas): Sandton `#F2EFE8`, Seeblau `#1F5F8B`, Gruen `#1E6B42`,
   Falunrot `#B23A2E`, Farben als CSS-Variablen in `base.html` (mit Dark Mode). Schriften Inter + Space Grotesk lokal
-  unter `app/static/fonts` (OFL, nichts von Google laden). Kopfzeile: Logo + runde Icon-Knoepfe Swipen/Favoriten/Etappen.
+  unter `app/static/fonts` (OFL, nichts von Google laden). Kopfzeile: Logo + runde Icon-Knoepfe Swipen/Favoriten/Etappen/Einstellungen.
 - Swipen (`swipe.html`, Karte `#swipecard`): Foto fuellt die Karte (Hoehe ~ Bildschirm), unten auf dunklem Verlauf Titel,
   Ort/Portal/Bewertung, 3 Eckdaten, Preis/Nacht + Gesamt, max. 4 Tags; Preisvorteil (`item.deal` aus `price_compare`)
   als Schild oben links. Foto: links/rechts antippen = blaettern (Fortschrittsbalken), Mitte = Vollbild (dort wischen).
   Pfeil hoch springt zu den Details (`#details`, Bereich unter der Karte: Eckdaten, Tags nach gut/Warnung/Info,
-  Preisvergleich, Lage, Beschreibung, Schlafaufteilung, Ausstattung). Touch-Wischen rechts = Gefaellt, links = Nein
+  Preisvergleich, KI-Kurzfassung, Lage, Beschreibung, Bewertungen, Schlafaufteilung, Ausstattung). Touch-Wischen rechts = Gefaellt, links = Nein
   (ab 28 % Breite, max. 120 px), Stempel GEFAELLT/NEIN auf dem Foto, Wegfliegen; `touch-action: pan-y`, Richtung nach
   10 px festgelegt. Karte (Leaflet), Links, Knoepfe und Vollbild-Galerie wischen nicht. Runde Knoepfe kleben unten
   (`.acts`: Nein, Beim Anbieter, Gefaellt), Pfeiltasten und Knoepfe nutzen dieselbe Animation (`swipeOut`).

@@ -180,6 +180,7 @@ def compute(item, leg=None, price_cut=None):
         elif item["_per_night"] >= hi:
             add("Teurer", "info")
     _geo_tags(item, add)
+    _ai_tags(item, tags, add)
 
     if item.get("rating") and item["rating"] >= 4.8:
         add("Top bewertet", "good")
@@ -196,6 +197,41 @@ def dist_text(m):
     if m < 1000:
         return f"{int(round(m / 50) * 50)} m"
     return f"{m / 1000:.1f} km".replace(".", ",") if m < 10000 else f"{round(m / 1000)} km"
+
+def _ai_tags(item, tags, add):
+    """Fakten der optionalen KI-Auswertung (ai.py). Sie ergaenzen die Stichwort-Regeln nur dort, wo diese
+    nichts Eindeutiges gefunden haben – ein Treffer der Regeln (mit Fundstelle) hat Vorrang."""
+    f = (item.get("ai") or {}).get("fakten") or {}
+    if not f:
+        return
+    have = {t for t, _ in tags}
+    def has(*prefixes):
+        return any(t.startswith(p) for t in have for p in prefixes)
+    if "waschmaschine" in f and "Waschmaschine nicht erwähnt" in have:
+        tags.remove(("Waschmaschine nicht erwähnt", "info"))
+        add("Waschmaschine", "good") if f["waschmaschine"] else add("Keine Waschmaschine", "warn")
+    if not has("Endreinigung"):
+        if f.get("endreinigung") in ("extra", "selbst"):
+            add("Endreinigung selbst/extra", "warn")
+        elif f.get("endreinigung") == "inklusive":
+            add("Endreinigung inklusive", "good")
+    if not has("Bettwäsche"):
+        if f.get("bettwaesche") in ("extra", "mitbringen"):
+            add("Bettwäsche mitbringen/extra", "warn")
+        elif f.get("bettwaesche") == "inklusive":
+            add("Bettwäsche inklusive", "good")
+    if f.get("plumpsklo") is True:
+        add("Plumpsklo", "warn")
+    if f.get("fliessend_wasser") is False:
+        add("Kein fließendes Wasser", "warn")
+    if not has("Boot"):
+        if f.get("boot") == "inklusive":
+            add("Boot inklusive", "good")
+        elif f.get("boot") == "verleih":
+            add("Bootsverleih in der Nähe", "info")
+    for key, text in (("sauna", "Sauna"), ("steg", "Steg"), ("am_wasser", "Am Wasser")):
+        if f.get(key) is True:
+            add(text, "good")
 
 def _geo_tags(item, add):
     """Tags aus OpenStreetMap (geo.py). Airbnb verschiebt den Standort um einige hundert Meter
