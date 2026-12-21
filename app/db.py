@@ -33,10 +33,14 @@ CREATE TABLE IF NOT EXISTS listings (
   geo TEXT,                    -- JSON: naechstes Gewaesser/Supermarkt aus OpenStreetMap (geo.py)
   avail TEXT,                  -- JSON: Verfuegbarkeit der Favoriten (availability.py)
   taken INTEGER,               -- Hand-Korrektur "vergeben": 1 ja, 0 nein, NULL = automatisch
+  ai TEXT,                     -- JSON: optionale KI-Auswertung (ai.py)
   first_seen TEXT DEFAULT CURRENT_TIMESTAMP,
   last_seen TEXT DEFAULT CURRENT_TIMESTAMP,
   status TEXT DEFAULT 'new',   -- new | liked | rejected
   UNIQUE(leg_id, source, external_id)
+);
+CREATE TABLE IF NOT EXISTS settings (   -- Einstellungen aus der Oberflaeche (/settings), z. B. KI
+  key TEXT PRIMARY KEY, value TEXT
 );
 CREATE TABLE IF NOT EXISTS runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -70,7 +74,8 @@ MIGRATIONS = {"images": "ALTER TABLE listings ADD COLUMN images TEXT",
               "dup_of": "ALTER TABLE listings ADD COLUMN dup_of INTEGER",
               "geo": "ALTER TABLE listings ADD COLUMN geo TEXT",
               "avail": "ALTER TABLE listings ADD COLUMN avail TEXT",
-              "taken": "ALTER TABLE listings ADD COLUMN taken INTEGER"}
+              "taken": "ALTER TABLE listings ADD COLUMN taken INTEGER",
+              "ai": "ALTER TABLE listings ADD COLUMN ai TEXT"}
 
 def init():
     with conn() as c:
@@ -106,10 +111,24 @@ def save_details(c, listing_id, d):
     """Ergebnis der Detailseite speichern. Bilder ersetzen die (wenigen) Bilder aus der Suche.
     Status bleibt wie er ist."""
     imgs = d.pop("images", None)
-    if imgs:
+    old = c.execute("SELECT images FROM listings WHERE id=?", (listing_id,)).fetchone()
+    if imgs and (not old or old["images"] != json.dumps(imgs)):   # gleiche Bilder: Fotovergleich nicht neu rechnen
         c.execute("UPDATE listings SET images=?, image=?, img_hash=NULL WHERE id=?", (json.dumps(imgs), imgs[0], listing_id))
+    rv = d.get("reviews") or {}
+    if rv.get("avg"):   # Schnitt der Detailseite ist genauer als der aus der Suche (Stugknuten: ganze Sterne)
+        c.execute("UPDATE listings SET rating=? WHERE id=?", (rv["avg"], listing_id))
     if d.get("lat") is not None and d.get("lon") is not None:
         c.execute("UPDATE listings SET lat=?, lon=? WHERE id=?", (d["lat"], d["lon"], listing_id))
+    d.setdefault("reviews", None)   # Schluessel immer setzen: runner erkennt daran, dass Bewertungen geladen sind
     if d.get("bedrooms"):
         c.execute("UPDATE listings SET bedrooms=? WHERE id=?", (d["bedrooms"], listing_id))
     c.execute("UPDATE listings SET details=? WHERE id=?", (json.dumps(d, ensure_ascii=False), listing_id))
+
+def get_settings(prefix=""):
+    with conn() as c:
+        return {r["key"]: r["value"] for r in c.execute("SELECT key, value FROM settings WHERE key LIKE ?", (prefix + "%",))}
+
+def set_settings(values):
+    with conn() as c:
+        for k, v in values.items():
+            c.execute("INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (k, v))

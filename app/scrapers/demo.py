@@ -31,7 +31,13 @@ class DemoScraper(Scraper):
             facts=[f"{beds + 1} Gäste", f"{row['bedrooms'] or 3} Schlafzimmer", f"{beds} Betten", "1 Badezimmer", "95 m²"],
             sleeping=["Schlafzimmer 1: 1 Doppelbett", "Schlafzimmer 2: 2 Einzelbetten", "Dachboden: 1 Etagenbett"],
             amenities=["Sauna", "Kamin", "Ruderboot", "WLAN", "Geschirrspüler", "Waschmaschine", "Grill", "Seezugang"],
-            bedrooms=row["bedrooms"], location="Dalarna, Schweden")
+            bedrooms=row["bedrooms"], location="Dalarna, Schweden",
+            reviews=dict(avg=4.7, count=23, categories=[["Sauberkeit", 4.4], ["Lage", 4.9]], texts=[
+                dict(text="Wunderschöne Lage direkt am See, sehr gemütlich. Leider waren die Betten ziemlich durchgelegen.",
+                     score=4, date="2026-08", lang="de"),
+                dict(text="Fantastiskt läge och trevlig värd. Tyvärr var det lite dammigt under sängarna.", score=4,
+                     date="2026-07"),
+                dict(text="Great sauna and a lovely quiet spot.", score=5, date="2026-06", lang="en")]))
 
     def availability(self, row, windows, guests):
         rnd = random.Random(row["external_id"] + "frei")

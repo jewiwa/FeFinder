@@ -44,6 +44,26 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   Server: overpass-api.de, dann Spiegel. Tags "See 200 m" (gut <= 500 m, Info <= 2 km), "Laden 3 km"
   (Warnung > 15 km oder keiner); bei Airbnb "ca.", weil der Standort verschoben ist.
   Dez 2026 aus dem Cloud-Container nicht live testbar (overpass-api.de trennt, Spiegel ohne Datenbank).
+- Bewertungen: Detailseiten liefern `details.reviews` (avg, count, categories [[Label, Note]], texts [{text, pos, neg,
+  score, date, lang}], Airbnb zusaetzlich topics [{label, count, text}] und low_share). Airbnb: `pdpPresentation.quality`
+  (Schnitt, Kategorien, `reviewTags` = Airbnbs Themen-Saetze; Einzeltexte nur per JS → keine). Holidu: `apartment.rating`
+  (value 0–100) + meist nur 3 `reviews` (comment.general/positive/negative). Stugknuten: `pageProps.reviews` = alle
+  (Dez 2026: 64 von 64), meist Schwedisch, Teilnoten accuracy/cleanliness/location. Alte Details ohne Schluessel
+  "reviews" laedt der Runner einmal nach. `app/reviews.py` fasst beim Anzeigen zusammen (keine KI): Saetze/Teilsaetze
+  ("…, men …"), Themen (Lage, Sauberkeit, Betten, Waschmaschine …) und Kritik-/Lobwoerter je Sprache DE/EN/SV;
+  Duplikate fliessen mit ein. Anzeige "★ 4,7 von 5", Liste "Das fanden Gaeste gut/schlecht" mit Original-Zitaten
+  (Link "uebersetzen" = Google Translate), Teilnote < 4,5 → Warn-Tag. Kalibriert an 55 Stugknuten-Haeusern (Dez 2026).
+- KI (optional): `app/ai.py`, eingerichtet auf der Seite `/settings` (Tabelle `settings`, Schluessel `ai.*`: Endpunkt,
+  API-Key (nie angezeigt, leer = behalten), Modelle eins pro Zeile = Reserve-Reihenfolge, max. pro Lauf, Pause);
+  leere Felder fallen auf `AI_BASE_URL`/`AI_API_KEY`/`AI_MODEL`/`AI_MAX_PER_RUN` zurueck. OpenAI-kompatibel
+  (`/chat/completions`, `/models` fuer "Modelle laden"), bei uns OmniRoute (dahinter Google, OpenRouter).
+  "Speichern & testen" fragt jedes Modell kurz an. Laeuft nach Geo, vor Verfuegbarkeit:
+  ein Aufruf pro Haupt-Listing (nicht abgelehnt), Eingabe = Details + Bewertungen inkl. Duplikate, Antwort-JSON
+  kurz/lob/kritik/hinweise/fakten → Spalte `ai` mit Hash der Eingabe und genutztem Modell (neu nur bei
+  Aenderung oder `VERSION`-Wechsel; Modellwechsel → "Alles neu auswerten" auf /settings). Standard max. 150 pro Lauf,
+  nach 3 Fehlern ohne Erfolg Abbruch, Zeile "KI" unter /legs.
+  Anzeige: KI-Kurzfassung ueber der Beschreibung, Lob/Kritik der KI statt Stichwort-Listen (diese aufklappbar).
+  `tags._ai_tags`: KI-Fakten ergaenzen nur, wo die Stichwort-Regeln nichts gefunden haben.
 - Swipen (`base.html`, Karte `#swipecard`): Touch-Wischen rechts = Gefaellt, links = Nein (ab 28 % Breite,
   max. 120 px), mit Stempel und Wegfliegen; `touch-action: pan-y`, Richtung wird nach 10 px festgelegt, damit
   vertikales Scrollen bleibt. Galerie, Karte, Links und Tabellen wischen nicht. Buttons kleben unten

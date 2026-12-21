@@ -111,6 +111,32 @@ def _ugc(o):
     o = o or {}
     return o.get("localizedStringWithTranslationPreference") or o.get("localizedString") or ""
 
+def _num(x):
+    try:
+        return float(str(x).replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+
+def _reviews(pp):
+    """Bewertungen ohne JavaScript: Schnitt, Anzahl, Kategorien (Sauberkeit, Lage …), Sterne-Verteilung und
+    Airbnbs eigene Themen-Zusammenfassungen (reviewTags, z. B. "Gastfreundschaft" mit Satz). Einzelne
+    Bewertungstexte kommen erst per JavaScript (interne API, bewusst nicht genutzt)."""
+    q = pp.get("quality") or {}
+    st = (q.get("listingRatingStats") or {}).get("overallRatingStats") or {}
+    avg, count = _num(st.get("ratingAverage")), int(_num(st.get("ratingCount")) or 0)
+    if not count:
+        return None
+    cats = [[c["label"], v] for c in q.get("categoryRatings") or []
+            if c.get("label") and (v := _num(c.get("localizedRating"))) is not None]
+    low = sum(d.get("percentage") or 0 for d in q.get("ratingDistribution") or [] if d.get("label") in ("1", "2", "3"))
+    topics = [dict(label=t.get("localizedName") or t.get("name"), count=t.get("count") or 0,
+                   text=_ugc(t.get("summary")) if isinstance(t.get("summary"), dict) else "")
+              for t in q.get("reviewTags") or [] if t.get("localizedName") or t.get("name")]
+    summ = q.get("listingReviewSummary")
+    summary = (_ugc(summ.get("summary")) or _ugc(summ)) if isinstance(summ, dict) else ""
+    return dict(avg=avg, count=count, categories=cats, low_share=round(low, 3), topics=topics,
+                summary=summary if isinstance(summary, str) else "", texts=[])
+
 def parse_details(html):
     """Detailseite: alle Fotos (heroMedia/mediaTour), lange Beschreibung, Eckdaten
     ('12 Gaeste', '4 Schlafzimmer', ...), Schlafaufteilung und Ausstattung."""
@@ -139,6 +165,7 @@ def parse_details(html):
         location=(pp.get("location") or {}).get("subtitle"),
         lat=(pp.get("location") or {}).get("latitude"), lon=(pp.get("location") or {}).get("longitude"),
         exact_location=(pp.get("location") or {}).get("isExactLocation"),
+        reviews=_reviews(pp),
     )
 
 def in_dalarna(lat, lon):

@@ -15,17 +15,21 @@
 </div>
 {% endif %}
 <div class="b"><b>{{item.title}}</b>
-<div class="mut">{{item.location or ''}}{{' · ' if item.location}}{{item.source}} · ★ {{item.rating or '–'}}</div>
+<div class="mut">{{item.location or ''}}{{' · ' if item.location}}{{item.source}} · ★ {{item.rv.avg_text ~ ' von 5 (' ~ item.rv.count ~ ' Bewertungen)' if item.rv else (item.rating|num ~ ' von 5' if item.rating else 'noch keine Bewertung')}}</div>
 {% if item.facts %}<div class="chips">{% for f in item.facts %}<span>{{f}}</span>{% endfor %}</div>
 {% else %}<div class="chips"><span>{{item.bedrooms or '?'}} Schlafzimmer</span></div>{% endif %}
 <p><b>{{item|price}}</b> <span class="mut">bei {{item.source}}{% if item._per_night %} · ≈ {{'%.0f'|format(item._per_night)}} €/Nacht{% endif %}{% if item.per_person %} · {{'%.0f'|format(item.per_person)}} €/Person/Nacht{% endif %}</span></p>
 {% if item.tags %}<div class="tags">{% for t, kind in item.tags %}<span class="{{kind}}">{{'⚠ ' if kind == 'warn'}}{{t}}</span>{% endfor %}</div>{% endif %}
 {% include "_prices.html" %}
 <p class="mut">{{item.description or ''}}</p>
+{% if item.ai and item.ai.kurz %}<div class="aibox"><p>{{item.ai.kurz}}</p>
+{% if item.ai.hinweise %}<ul>{% for h in item.ai.hinweise %}<li>{{h}}</li>{% endfor %}</ul>{% endif %}
+<span class="mut small">KI-Kurzfassung</span></div>{% endif %}
 {% if item.long_description %}
 <div class="desc" id="desc">{{item.long_description}}</div>
 <button type="button" class="more" id="more" hidden>Mehr lesen</button>
 {% endif %}
+{% include "_reviews.html" %}
 {% if item.sleeping %}<h4>Schlafaufteilung</h4><ul class="sleep">{% for s in item.sleeping %}<li>{{s}}</li>{% endfor %}</ul>{% endif %}
 {% if item.lat is not none and item.lon is not none %}
 <h4>Lage</h4>
