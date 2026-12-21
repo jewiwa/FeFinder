@@ -1,51 +1,121 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Ferienhaus-Finder</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Ferienhaus-Finder</title>
+<meta name="theme-color" content="#F2EFE8">
 <link rel="stylesheet" href="/static/leaflet/leaflet.css"><script src="/static/leaflet/leaflet.js"></script>
 <style>
-:root{--bg:#f6f4ef;--fg:#1d2420;--card:#fff;--mut:#6b746f;--ok:#2e7d4f;--no:#c0392b;--ac:#1f5f8b}
-@media(prefers-color-scheme:dark){:root{--bg:#161a18;--fg:#e8ece9;--card:#222927;--mut:#97a39d}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif}
-nav{display:flex;gap:16px;padding:12px 16px;border-bottom:1px solid #8883}nav a{color:var(--ac);text-decoration:none}
-main{max-width:560px;margin:0 auto;padding:16px}
-.card{background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 2px 12px #0002}
+/* Design "Nordisch": Sandton, Seeblau, Kiefergruen, Falunrot. Schriften lokal (static/fonts, OFL). */
+@font-face{font-family:Inter;font-weight:400 700;font-display:swap;src:url(/static/fonts/inter.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-weight:500 700;font-display:swap;src:url(/static/fonts/space-grotesk.woff2) format("woff2")}
+:root{--bg:#F2EFE8;--fg:#14201B;--card:#fff;--mut:#5C665F;--line:#E6E1D6;--chip:#F2EFE8;--ok:#1E6B42;--no:#B23A2E;--ac:#1F5F8B;
+  --okbg:#E3F4EA;--warn:#9A4300;--warnbg:#FFE9D6;--infobg:#EEF1EF;--info:#4A554F;
+  --head:"Space Grotesk",Inter,system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#121815;--fg:#E8ECE9;--card:#1D2521;--mut:#9AA6A0;--line:#2E3833;--chip:#26302B;
+  --ok:#7FD4A0;--no:#FF7B6B;--ac:#7DB8E0;--okbg:#1E6B4233;--warn:#FFAD5C;--warnbg:#E6700026;--infobg:#26302B;--info:#B5C0BA}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 Inter,system-ui,sans-serif}
+a{color:var(--ac)}
+h1,h2,h3{font-family:var(--head);letter-spacing:-.2px}
+header.top{display:flex;align-items:center;justify-content:space-between;max-width:560px;margin:0 auto;padding:12px 16px 6px}
+.brand{display:flex;align-items:center;gap:8px;color:var(--fg);text-decoration:none;font:700 20px var(--head);letter-spacing:-.3px}
+.brand svg{flex:none}
+header.top nav{display:flex;gap:6px}
+.ib{width:44px;height:44px;border-radius:50%;background:var(--card);color:var(--fg);display:flex;align-items:center;justify-content:center}
+.ib.on{background:var(--fg);color:var(--bg)}
+main{max-width:560px;margin:0 auto;padding:8px 12px 16px}
+.card{background:var(--card);border-radius:20px;overflow:hidden;box-shadow:0 4px 18px #14201B14}
 .card img{width:100%;height:260px;object-fit:cover;display:block;background:#8883}
 .card .b{padding:14px 16px}.mut{color:var(--mut);font-size:14px}
 .row{display:flex;gap:12px;margin-top:16px}.row form{flex:1}
-button{width:100%;padding:16px;font-size:18px;border:0;border-radius:14px;color:#fff;cursor:pointer}
+button{width:100%;padding:16px;font:600 17px Inter,system-ui,sans-serif;border:0;border-radius:999px;color:#fff;cursor:pointer}
 .y{background:var(--ok)}.n{background:var(--no)}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.tabs a{padding:6px 12px;border-radius:999px;background:var(--card);color:var(--fg);text-decoration:none;font-size:14px}
-.tabs a.on{background:var(--ac);color:#fff}
-input{padding:8px;border-radius:8px;border:1px solid #8886;background:var(--card);color:var(--fg);width:100%}
+@media(prefers-color-scheme:dark){.y,.n{color:#121815}}
+.tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:none;white-space:nowrap;padding:8px 14px;border-radius:999px;border:1px solid var(--line);color:var(--fg);
+  text-decoration:none;font-size:14px;font-weight:500}
+.tabs a.on{background:var(--fg);border-color:var(--fg);color:var(--bg);font-weight:600}
+.legbar{display:flex;align-items:center;gap:10px;margin-bottom:10px}.legbar .left{flex:none;font-size:13px;color:var(--mut)}
+input{padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);width:100%;font:inherit}
 label{display:block;margin:8px 0;font-size:14px}table{width:100%;font-size:14px}
+/* Galerie: auf der Karte links/rechts tippen = blaettern, Mitte = Vollbild (dort wischen) */
 .gal{position:relative;background:#8883}
 .gal .strip{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 .gal .strip::-webkit-scrollbar{display:none}
-.gal .strip img{flex:0 0 100%;width:100%;height:300px;object-fit:cover;scroll-snap-align:center;cursor:zoom-in}
-.gal .nav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;padding:0;border-radius:50%;
-  background:#0008;font-size:26px;line-height:38px}
-.gal .prev{left:8px}.gal .next{right:8px}.gal .close{display:none;top:28px;right:12px;font-size:18px}
-.gal .cnt{position:absolute;bottom:8px;right:10px;background:#0009;color:#fff;font-size:13px;padding:2px 8px;border-radius:999px}
-.gal.full{position:fixed;inset:0;z-index:10;background:#000;display:flex;align-items:center}
+.gal .strip img{flex:0 0 100%;width:100%;height:300px;object-fit:cover;scroll-snap-align:center;cursor:pointer}
+.gal .nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;padding:0;border-radius:50%;
+  background:#0008;font-size:26px;line-height:40px;display:none}
+.gal .prev{left:8px}.gal .next{right:8px}.gal .close{top:28px;right:12px;transform:none;font-size:18px}
+.gal .cnt{position:absolute;bottom:10px;right:12px;background:#0009;color:#fff;font-size:13px;padding:2px 9px;border-radius:999px;display:none}
+.gal .bars{position:absolute;top:10px;left:12px;right:12px;display:flex;gap:4px;pointer-events:none}
+.gal .bars i{flex:1;height:3px;border-radius:2px;background:#fff6}.gal .bars i.on{background:#fff}
+.gal.full{position:fixed;inset:0;z-index:40;background:#000;display:flex;align-items:center}
 .gal.full .strip{width:100%;height:100%}
-.gal.full .strip img{height:100%;object-fit:contain;cursor:zoom-out}.gal.full .close{display:block}
+.gal.full .strip img{height:100%;object-fit:contain;cursor:zoom-out}
+.gal.full .nav,.gal.full .cnt{display:block}.gal.full .bars{display:none}
+@media(hover:none){.gal.full .prev,.gal.full .next{display:none}}
+/* Swipe-Karte: Foto fuellt die Karte, Text unten auf dunklem Verlauf */
+.card.swipe{position:relative;height:clamp(420px,calc(100svh - 236px),680px);background:#0F1A16;color:#fff;
+  border-radius:26px;box-shadow:0 12px 30px #14201B38;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.swipe .gal{position:absolute;inset:0}.swipe .gal .strip{height:100%;overflow-x:hidden}.swipe .gal.full{position:fixed;z-index:40}.swipe .gal.full .strip{overflow-x:auto}
+.swipe .gal:not(.full) .strip img{height:100%}
+.swipe .noimg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(#9EC4DE,#2F6A8C);color:#fff9}
+.swipe .shade{position:absolute;inset:40% 0 0;background:linear-gradient(#0B141000,#0B1410EB 78%);pointer-events:none}
+.swipe .deal{position:absolute;top:24px;left:12px;background:#fff;color:#1E6B42;font-size:13px;font-weight:600;
+  padding:6px 10px;border-radius:14px;pointer-events:none}
+.swipe .ov{position:absolute;left:0;right:0;bottom:0;padding:0 18px 18px;display:flex;flex-direction:column;gap:7px;pointer-events:none}
+.swipe .ov a{pointer-events:auto}
+.swipe h1{margin:0;font:700 25px/1.15 var(--head);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.swipe .meta{font-size:14px;color:#E3E8E5}
+.swipe .ttlrow{display:flex;align-items:flex-end;gap:10px}.swipe .ttlrow>div{flex:1;min-width:0}
+.swipe .up{flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid #fffb;background:#ffffff1f;color:#fff;
+  display:flex;align-items:center;justify-content:center}
+.swipe .price{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:14px;color:#D3DAD6}
+.swipe .price b{font:700 22px var(--head);color:#fff}
+.swipe .tags{margin:2px 0 0}.swipe .tags .info{background:#ffffff2e;color:#fff;border:0}
+.swipe .tags .good{background:#E3F4EA;color:#1E6B42;border:0}.swipe .tags .warn{background:#FFE9D6;color:#9A4300;border:0}
+.card.drag{transition:none}.card.back{transition:transform .25s ease}
+.card.out{transition:transform .32s ease-in,opacity .32s ease-in;opacity:0}
+.stamp{position:absolute;top:58px;z-index:5;padding:4px 14px;border:4px solid;border-radius:12px;font:700 32px var(--head);
+  letter-spacing:2px;pointer-events:none;opacity:0}
+.stamp.y{left:20px;color:#3FBF78;transform:rotate(-14deg)}.stamp.n{right:20px;color:#FF6B57;transform:rotate(14deg)}
+/* Aktionsknoepfe: rund, kleben unten */
+.acts{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;justify-content:center;gap:22px;margin:0 -12px;
+  padding:14px 12px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(#F2EFE800,var(--bg) 40%)}
+@media(prefers-color-scheme:dark){.acts{background:linear-gradient(#12181500,var(--bg) 40%)}}
+.rb{width:68px;height:68px;padding:0;border-radius:50%;background:var(--card);box-shadow:0 6px 16px #14201B24;
+  display:flex;align-items:center;justify-content:center;transition:transform .12s ease}
+.rb:active{transform:scale(.92)}.rb.nein{color:var(--no)}.rb.ja{color:var(--ok)}
+.rb.mid{width:50px;height:50px;color:var(--ac)}
+@media(prefers-reduced-motion:reduce){.rb,.card.back,.card.out{transition:none}}
+/* Details unter der Karte */
+.sheet{background:var(--card);border-radius:24px;margin-top:14px;padding:18px 18px 8px;transition:opacity .3s}
+.sheet.fade{opacity:0}
+.sheet section{margin-bottom:22px}.sheet h2{margin:0 0 10px;font-size:17px}
+.taggroup{display:flex;flex-direction:column;gap:8px}
+.sheet .reviews>h4:first-child{margin:0 0 10px;font:700 17px var(--head)}
+.boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.boxes li{border:1px solid var(--line);border-radius:14px;padding:10px;font-size:14px}
+.btnlink{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:24px;background:var(--fg);
+  color:var(--bg);text-decoration:none;font-weight:600;font-size:15px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-.chips span{background:var(--bg);border:1px solid #8884;border-radius:999px;padding:3px 10px;font-size:14px}
-.chips.small span{font-size:13px}
-.desc{white-space:pre-line;font-size:15px;line-height:1.45;max-height:9em;overflow:hidden;position:relative}
+.chips span{background:var(--chip);border-radius:999px;padding:5px 11px;font-size:13px}
+.chips.small span{font-size:13px;background:none;border:1px solid var(--line)}
+.desc{white-space:pre-line;font-size:15px;line-height:1.5;max-height:9em;overflow:hidden;position:relative}
 .desc.open{max-height:none}
-.more{width:auto;padding:4px 0;background:none;color:var(--ac);font-size:15px}
+.more{width:auto;padding:10px 0;background:none;color:var(--ac);font-size:15px;border-radius:0}
 h4{margin:14px 0 4px;font-size:15px}.sleep{margin:0;padding-left:20px;font-size:15px}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px}
-.tags span{border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600}
-.tags .good{background:#2e7d4f22;color:var(--ok);border:1px solid #2e7d4f55}
-.tags .warn{background:#e6700022;color:#b35400;border:1px solid #e6700066}
-.tags .info{background:#8882;color:var(--mut);border:1px solid #8884;font-weight:500}
-@media(prefers-color-scheme:dark){.tags .good{color:#7fd4a0}.tags .warn{color:#ffad5c}}
-.cmp{margin:6px 0 10px;font-size:14px}.cmp table{width:100%;border-collapse:collapse;margin-top:4px}
-.cmp td{padding:5px 6px;border-top:1px solid #8883}.cmp td:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
-.cmp tr.best td{background:#2e7d4f1a}.cmp tr.best td:last-child{color:var(--ok);font-weight:600}
-@media(prefers-color-scheme:dark){.cmp tr.best td:last-child{color:#7fd4a0}}
+.tags span{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:5px 10px;font-size:13px;font-weight:600}
+.tags .good{background:var(--okbg);color:var(--ok)}
+.tags .warn{background:var(--warnbg);color:var(--warn)}
+.tags .info{background:var(--infobg);color:var(--info);font-weight:500}
+.taggroup .tags{margin:0}
+.cmp{margin:6px 0 10px;font-size:14px}.cmp table{width:100%;border-collapse:separate;border-spacing:0;margin-top:6px;
+  border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.cmp td{padding:11px 10px;border-top:1px solid var(--line)}.cmp tr:first-child td{border-top:0}
+.cmp td:last-child{text-align:right;white-space:nowrap;color:var(--mut)}
+.cmp tr.best td{background:var(--okbg)}.cmp tr.best td:last-child{color:var(--ok);font-weight:600}
 .cmp tr.gone td{color:var(--mut)}.cmp tr.gone td:first-child a{text-decoration:line-through;text-decoration-color:var(--no)}
 .cmp .gone{color:var(--no);font-weight:600}
 /* Vergebene Favoriten: alles grau, nur Stempel und Durchstreichung rot */
@@ -53,67 +123,71 @@ h4{margin:14px 0 4px;font-size:15px}.sleep{margin:0;padding-left:20px;font-size:
 .fav.taken img,.fav.taken .b>*:not(.ttl):not(.takenform){filter:grayscale(1);opacity:.45}
 .fav.taken .ttl{color:var(--mut);text-decoration:line-through;text-decoration-color:var(--no);text-decoration-thickness:3px}
 .gonestamp{position:absolute;top:60px;left:50%;z-index:2;transform:translateX(-50%) rotate(-10deg);padding:6px 18px;
-  border:4px solid var(--no);border-radius:12px;color:var(--no);background:#fffe;font:800 28px system-ui,sans-serif;
+  border:4px solid var(--no);border-radius:12px;color:var(--no);background:#fffe;font:700 28px var(--head);
   letter-spacing:2px;text-transform:uppercase}
 .takenform{margin-top:10px;font-size:14px}.takenform button{width:auto;padding:6px 12px;font-size:14px;background:var(--bg);
   color:var(--ac);border:1px solid #8886;border-radius:999px}
 .also{margin:6px 0 10px;font-size:14px;color:var(--mut)}
 .also a{display:inline-block;margin:4px 8px 0 0;padding:4px 10px;border-radius:999px;background:var(--bg);border:1px solid #8884;color:var(--ac);text-decoration:none}
-.chips span.weak{border-color:#e6700088;color:#b35400}
+.chips span.weak{border-color:var(--warn);color:var(--warn)}
 .rv{display:grid;gap:4px 16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));font-size:15px}
 .rv ul{margin:4px 0 8px;padding-left:20px}.rv li{margin:3px 0}.rvsum{font-style:italic}
 .rv a.tr,.small{font-size:12px}.rvtexts{padding-left:20px;font-size:14px}.rvtexts li{margin:6px 0}
-.rvtexts .ok{color:var(--ok)}.rvtexts .bad{color:#b35400}
-.aibox{background:#1f5f8b10;border-left:3px solid var(--ac);padding:6px 10px;margin:8px 0;border-radius:4px}
+.rvtexts .ok{color:var(--ok)}.rvtexts .bad{color:var(--warn)}
+.aibox{background:var(--infobg);padding:10px 14px;margin:8px 0;border-radius:14px}
 .aibox p{margin:0 0 4px}.aibox ul{margin:4px 0;padding-left:20px}
-.settings label{display:block;margin:10px 0}textarea{width:100%;padding:8px;border-radius:8px;border:1px solid #8886;
-background:var(--card);color:var(--fg);font:inherit}.row3{display:flex;gap:8px;flex-wrap:wrap}.row3 button{flex:1;padding:10px;font-size:15px;min-width:120px}
-.note{background:#1f5f8b14;border-radius:8px;padding:8px 12px}.note ul{margin:4px 0;padding-left:20px}.pick{cursor:pointer}
+.settings label{display:block;margin:10px 0}textarea{width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);
+background:var(--card);color:var(--fg);font:inherit}.row3{display:flex;gap:8px;flex-wrap:wrap}.row3 button{flex:1;padding:12px;font-size:15px;min-width:120px}
+.note{background:var(--infobg);border-radius:14px;padding:8px 12px}.note ul{margin:4px 0;padding-left:20px}.pick{cursor:pointer}
 details{margin:12px 0}summary{cursor:pointer;color:var(--ac)}
-.mapbox{position:relative;height:200px;border-radius:12px;overflow:hidden;margin:6px 0 4px;cursor:zoom-in}
+.mapbox{position:relative;height:200px;border-radius:16px;overflow:hidden;margin:6px 0 4px;cursor:zoom-in}
 .mapbox #map{position:absolute;inset:0}
 .mapbox .hint{position:absolute;bottom:6px;left:8px;z-index:500;background:#000a;color:#fff;font-size:12px;padding:2px 8px;border-radius:999px;pointer-events:none}
 .mapbox .close{display:none;position:absolute;top:12px;right:12px;z-index:1000;width:40px;height:40px;padding:0;border-radius:50%;background:#000a;font-size:18px}
 .mapbox.full{position:fixed;inset:0;height:auto;margin:0;border-radius:0;z-index:20;cursor:auto}
 .mapbox.full .close{display:block}.mapbox.full .hint{display:none}
-/* Touch-Swipe: Karte horizontal ziehen, vertikal scrollt die Seite normal weiter */
-.card.swipe{touch-action:pan-y}
-.card.drag{transition:none}.card.back{transition:transform .25s ease}
-.card.out{transition:transform .3s ease-in,opacity .3s ease-in;opacity:0}
-.stamp{position:fixed;top:18%;left:50%;z-index:30;transform:translateX(-50%) rotate(var(--r,0deg));padding:10px 22px;
-  border:4px solid;border-radius:14px;font:800 30px system-ui,sans-serif;letter-spacing:1px;background:#fffd;
-  pointer-events:none;opacity:0}
-.stamp.y{color:var(--ok);border-color:var(--ok);--r:-12deg}.stamp.n{color:var(--no);border-color:var(--no);--r:12deg}
-.row.stick{position:sticky;bottom:0;z-index:5;margin:0 -16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));
-  background:linear-gradient(transparent,var(--bg) 30%)}
 /* Favoriten: Karte pro Etappe mit nummerierten Pins, gleiche Nummer am Favoriten */
 .leggroup{margin-bottom:28px}.leggroup h3{margin:18px 0 8px}
 .favmap{height:280px}.favmap .map{position:absolute;inset:0}
-.pin{width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--ac);border:2px solid #fff;
+.pin{width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#1F5F8B;border:2px solid #fff;
   box-shadow:0 1px 4px #0006;display:flex;align-items:center;justify-content:center}
-.pin b{transform:rotate(45deg);color:#fff;font:700 13px system-ui,sans-serif}.pin.gone{background:#999}
+.pin b{transform:rotate(45deg);color:#fff;font:700 13px Inter,system-ui,sans-serif}.pin.gone{background:#999}
 .pinno{position:absolute;top:10px;left:10px;z-index:3;min-width:34px;height:34px;padding:0 8px;border-radius:999px;
-  background:var(--ac);color:#fff;border:2px solid #fff;box-shadow:0 1px 6px #0006;font:700 17px/30px system-ui,sans-serif;
+  background:#1F5F8B;color:#fff;border:2px solid #fff;box-shadow:0 1px 6px #0006;font:700 17px/30px Inter,system-ui,sans-serif;
   text-align:center;text-decoration:none}.pinno.gone{background:#999}
 .fav.flash{animation:flash 1.6s ease}@keyframes flash{0%,40%{box-shadow:0 0 0 4px var(--ac)}100%{box-shadow:0 2px 12px #0002}}
-.pop{width:200px;font:14px system-ui,sans-serif}.pop img{width:100%;height:110px;object-fit:cover;border-radius:6px;display:block;margin-bottom:4px}
+.pop{width:200px;font:14px Inter,system-ui,sans-serif}.pop img{width:100%;height:110px;object-fit:cover;border-radius:6px;display:block;margin-bottom:4px}
 .pop a{display:block;margin-top:4px}
-</style></head><body>
-<nav><a href="/">Swipen</a><a href="/liked">Favoriten</a><a href="/legs">Etappen</a><a href="/settings">Einstellungen</a></nav>
+</style></head><body>{% set p = request.url.path %}
+<header class="top"><a href="/" class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="currentColor"/><path d="M7 15 14 8l7 7v6H7z" fill="none" stroke="var(--bg)" stroke-width="2" stroke-linejoin="round"/><rect x="12" y="15" width="4" height="6" fill="#C2452D"/></svg>FeFinder</a>
+<nav aria-label="Hauptmenü">
+<a href="/" class="ib{{' on' if p == '/'}}" aria-label="Swipen" title="Swipen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="M3 7v10M21 7v10"/></svg></a>
+<a href="/liked" class="ib{{' on' if p == '/liked'}}" aria-label="Favoriten" title="Favoriten"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></a>
+<a href="/legs" class="ib{{' on' if p == '/legs'}}" aria-label="Etappen und Suche" title="Etappen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></a>
+<a href="/settings" class="ib{{' on' if p == '/settings'}}" aria-label="Einstellungen" title="Einstellungen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
+</nav></header>
 <main>{% block c %}{% endblock %}</main>
 <script>
 const gal=document.getElementById('gal');
 if(gal){
-  const strip=gal.querySelector('.strip'),n=strip.children.length,gi=document.getElementById('gi');
+  // Auf der Karte: links/rechts tippen = Bild zurueck/vor, Mitte = Vollbild. Im Vollbild wischen/Pfeile.
+  const strip=gal.querySelector('.strip'),n=strip.children.length,gi=document.getElementById('gi'),bars=gal.querySelectorAll('.bars i');
+  const full=()=>gal.classList.contains('full');
   const cur=()=>Math.round(strip.scrollLeft/strip.clientWidth);
-  const go=i=>strip.scrollTo({left:Math.max(0,Math.min(n-1,i))*strip.clientWidth,behavior:'smooth'});
-  strip.addEventListener('scroll',()=>{gi.textContent=cur()+1},{passive:true});
+  const mark=()=>{const i=cur();gi.textContent=i+1;bars.forEach((b,k)=>b.classList.toggle('on',k===i))};
+  const go=i=>strip.scrollTo({left:Math.max(0,Math.min(n-1,i))*strip.clientWidth,behavior:full()?'smooth':'auto'});
+  strip.addEventListener('scroll',mark,{passive:true});
   gal.querySelector('.prev')?.addEventListener('click',()=>go(cur()-1));
   gal.querySelector('.next')?.addEventListener('click',()=>go(cur()+1));
-  const toggle=()=>{const i=cur();gal.classList.toggle('full');document.body.style.overflow=gal.classList.contains('full')?'hidden':'';
+  const toggle=()=>{const i=cur();gal.classList.toggle('full');document.body.style.overflow=full()?'hidden':'';
     requestAnimationFrame(()=>strip.scrollTo({left:i*strip.clientWidth}))};
-  strip.addEventListener('click',toggle);gal.querySelector('.close').addEventListener('click',toggle);
-  window.galKey=e=>{if(!gal.classList.contains('full'))return false;
+  strip.addEventListener('click',e=>{
+    if(window.swipeMoved)return;
+    if(full()){toggle();return}
+    const r=strip.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
+    if(n>1&&x<.3)go(cur()-1);else if(n>1&&x>.7)go(cur()+1);else toggle()});
+  gal.querySelector('.close').addEventListener('click',toggle);
+  window.galKey=e=>{if(!full())return false;
     if(e.key==='Escape')toggle();else if(e.key==='ArrowRight')go(cur()+1);else if(e.key==='ArrowLeft')go(cur()-1);return true};
 }
 const mb=document.getElementById('mapbox');
@@ -179,27 +253,27 @@ if(desc&&desc.scrollHeight>desc.clientHeight+4){more.hidden=false;
   more.addEventListener('click',()=>{desc.classList.toggle('open');more.textContent=desc.classList.contains('open')?'Weniger':'Mehr lesen'})}
 const card=document.getElementById('swipecard');
 if(card){
-  // Wischen nach rechts = Gefaellt, nach links = Nein. Galerie (Bilder blaettern) und Karte bleiben aussen vor.
-  const yes=document.getElementById('yes'),no=document.getElementById('no');
+  // Wischen nach rechts = Gefaellt, nach links = Nein. Karte (Leaflet), Links, Knoepfe und Vollbild-Galerie bleiben aussen vor.
+  const yes=document.getElementById('yes'),no=document.getElementById('no'),sheet=document.getElementById('details');
   const sy=document.createElement('div'),sn=document.createElement('div');
-  sy.className='stamp y';sy.textContent='♥ GEFÄLLT';sn.className='stamp n';sn.textContent='✕ NEIN';
-  document.body.append(sy,sn);
+  sy.className='stamp y';sy.textContent='GEFÄLLT';sn.className='stamp n';sn.textContent='NEIN';
+  card.append(sy,sn);
   let x0=null,y0=0,dx=0,mode=null,busy=false;
   const limit=()=>Math.min(120,card.clientWidth*.28);
-  const show=d=>{card.style.transform=d?`translateX(${d}px) rotate(${d/25}deg)`:'';
+  const show=d=>{card.style.transform=d?`translateX(${d}px) rotate(${d/20}deg)`:'';
     const a=Math.min(1,Math.abs(d)/limit());sy.style.opacity=d>0?a:0;sn.style.opacity=d<0?a:0};
   window.swipeOut=dir=>{if(busy)return;busy=true;const f=dir>0?yes:no;
     navigator.vibrate&&navigator.vibrate(15);
-    card.classList.remove('drag','back');card.classList.add('out');
+    card.classList.remove('drag','back');card.classList.add('out');sheet&&sheet.classList.add('fade');
     (dir>0?sy:sn).style.opacity=1;(dir>0?sn:sy).style.opacity=0;
     card.style.transform=`translateX(${dir*window.innerWidth*1.2}px) rotate(${dir*20}deg)`;
     setTimeout(()=>f.submit(),220)};
-  card.addEventListener('touchstart',e=>{
-    if(busy||e.touches.length>1||e.target.closest('.gal,.mapbox,a,button,summary,table')){x0=null;return}
+  card.addEventListener('touchstart',e=>{window.swipeMoved=false;
+    if(busy||e.touches.length>1||e.target.closest('.gal.full,.mapbox,a,button,summary,table')){x0=null;return}
     x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0;mode=null},{passive:true});
   card.addEventListener('touchmove',e=>{if(x0===null)return;
     const t=e.touches[0],mx=t.clientX-x0,my=t.clientY-y0;
-    if(!mode){if(Math.abs(mx)<10&&Math.abs(my)<10)return;mode=Math.abs(mx)>Math.abs(my)*1.2?'x':'y';
+    if(!mode){if(Math.abs(mx)<10&&Math.abs(my)<10)return;mode=Math.abs(mx)>Math.abs(my)*1.2?'x':'y';window.swipeMoved=true;
       if(mode==='x'){card.classList.remove('back');card.classList.add('drag')}}
     if(mode!=='x')return;
     e.preventDefault();dx=mx;show(dx)},{passive:false});

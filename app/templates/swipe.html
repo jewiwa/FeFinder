@@ -1,38 +1,46 @@
-{% extends "base.html" %}{% block c %}
+{% extends "base.html" %}
+{% macro tagchip(t, kind) %}<span class="{{kind}}">{% if kind == 'warn' %}<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17h.01"/></svg>{% endif %}{{t}}</span>{% endmacro %}
+{% block c %}
 {% if not legs %}<p>Noch keine Etappe angelegt. <a href="/legs">Jetzt anlegen</a></p>{% else %}
-<div class="tabs">{% for l in legs %}<a href="/?leg={{l.id}}" class="{{'on' if l.id==cur}}">{{l.name}}</a>{% endfor %}</div>
+<div class="legbar"><nav class="tabs" aria-label="Etappen">{% for l in legs %}<a href="/?leg={{l.id}}" class="{{'on' if l.id==cur}}">{{l.name}}</a>{% endfor %}</nav>
+<span class="left">{{left}} offen</span></div>
 {% if item %}
-<div class="card swipe" id="swipecard">
+<article class="card swipe" id="swipecard">
 {% if item.images %}
 <div class="gal" id="gal">
-  <div class="strip">{% for src in item.images %}<img src="{{src}}" alt="Bild {{loop.index}}" {{'loading=lazy' if loop.index > 2}}>{% endfor %}</div>
-  {% if item.images|length > 1 %}
+  <div class="strip">{% for src in item.images %}<img src="{{src}}" alt="Bild {{loop.index}}" draggable="false" {{'loading=lazy' if loop.index > 2}}>{% endfor %}</div>
+  {% if item.images|length > 1 and item.images|length <= 15 %}<div class="bars" aria-hidden="true">{% for src in item.images %}<i class="{{'on' if loop.first}}"></i>{% endfor %}</div>{% endif %}
   <button type="button" class="nav prev" aria-label="Vorheriges Bild">‹</button>
   <button type="button" class="nav next" aria-label="Nächstes Bild">›</button>
-  {% endif %}
   <span class="cnt"><span id="gi">1</span> / {{item.images|length}}</span>
   <button type="button" class="nav close" aria-label="Schließen">✕</button>
 </div>
-{% endif %}
-<div class="b"><b>{{item.title}}</b>
-<div class="mut">{{item.location or ''}}{{' · ' if item.location}}{{item.source}} · ★ {{item.rv.avg_text ~ ' von 5 (' ~ item.rv.count ~ ' Bewertungen)' if item.rv else (item.rating|num ~ ' von 5' if item.rating else 'noch keine Bewertung')}}</div>
-{% if item.facts %}<div class="chips">{% for f in item.facts %}<span>{{f}}</span>{% endfor %}</div>
-{% else %}<div class="chips"><span>{{item.bedrooms or '?'}} Schlafzimmer</span></div>{% endif %}
-<p><b>{{item|price}}</b> <span class="mut">bei {{item.source}}{% if item._per_night %} · ≈ {{'%.0f'|format(item._per_night)}} €/Nacht{% endif %}{% if item.per_person %} · {{'%.0f'|format(item.per_person)}} €/Person/Nacht{% endif %}</span></p>
-{% if item.tags %}<div class="tags">{% for t, kind in item.tags %}<span class="{{kind}}">{{'⚠ ' if kind == 'warn'}}{{t}}</span>{% endfor %}</div>{% endif %}
-{% include "_prices.html" %}
-<p class="mut">{{item.description or ''}}</p>
-{% if item.ai and item.ai.kurz %}<div class="aibox"><p>{{item.ai.kurz}}</p>
-{% if item.ai.hinweise %}<ul>{% for h in item.ai.hinweise %}<li>{{h}}</li>{% endfor %}</ul>{% endif %}
-<span class="mut small">KI-Kurzfassung</span></div>{% endif %}
-{% if item.long_description %}
-<div class="desc" id="desc">{{item.long_description}}</div>
-<button type="button" class="more" id="more" hidden>Mehr lesen</button>
-{% endif %}
-{% include "_reviews.html" %}
-{% if item.sleeping %}<h4>Schlafaufteilung</h4><ul class="sleep">{% for s in item.sleeping %}<li>{{s}}</li>{% endfor %}</ul>{% endif %}
+{% else %}<div class="noimg"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9H3z"/><path d="M10 20v-6h4v6"/></svg></div>{% endif %}
+<div class="shade"></div>
+{% if item.deal %}<span class="deal">{{item.deal}}</span>{% endif %}
+<div class="ov">
+  <div class="ttlrow"><div>
+    <h1>{{item.title}}</h1>
+    <div class="meta">{{item.location ~ ' · ' if item.location}}{{item.source}}{{(' · ★ ' ~ item.rv.avg_text) if item.rv else (' · ★ ' ~ item.rating|num if item.rating)}}</div>
+  </div>
+  <a class="up" href="#details" aria-label="Details anzeigen"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></a></div>
+  <div class="meta">{% if item.facts %}{{item.facts[:3]|join(' · ')}}{% else %}{{item.bedrooms or '?'}} Schlafzimmer{% endif %}</div>
+  <div class="price">{% if item._per_night %}<b>{{'≈ ' if item.currency == 'SEK'}}{{'%.0f'|format(item._per_night)}} €</b><span>/ Nacht · {{item|price}}</span>{% else %}<b>{{item|price}}</b>{% endif %}</div>
+  {% set shown = item.tags|rejectattr(0, 'equalto', item.deal or '')|list %}
+  {% if shown %}<div class="tags">{% for t, kind in shown[:4] %}{{tagchip(t, kind)}}{% endfor %}</div>{% endif %}
+</div>
+</article>
+
+<div class="sheet" id="details">
+{% if item.facts %}<section><h2>Eckdaten</h2><div class="chips">{% for f in item.facts %}<span>{{f}}</span>{% endfor %}</div></section>{% endif %}
+{% if item.tags %}<section><h2>Auf einen Blick</h2><div class="taggroup">
+{% for kind in ['good', 'warn', 'info'] %}{% set group = item.tags|selectattr(1, 'equalto', kind)|list %}
+{% if group %}<div class="tags">{% for t, k in group %}{{tagchip(t, k)}}{% endfor %}</div>{% endif %}{% endfor %}
+</div></section>{% endif %}
+{% if item.prices %}<section><h2>Preisvergleich</h2>{% include "_prices.html" %}</section>
+{% else %}<section><h2>Preis</h2><div>{{item|price}} <span class="mut">bei {{item.source}}{% if item._per_night %} · ≈ {{'%.0f'|format(item._per_night)}} €/Nacht{% endif %}{% if item.per_person %} · {{'%.0f'|format(item.per_person)}} €/Person/Nacht{% endif %}</span></div></section>{% endif %}
 {% if item.lat is not none and item.lon is not none %}
-<h4>Lage</h4>
+<section><h2>Lage</h2>
 <div class="mapbox" id="mapbox" data-lat="{{item.lat}}" data-lon="{{item.lon}}" data-exact="{{1 if item.exact_location else 0}}">
   <div id="map"></div>
   <button type="button" class="nav close" aria-label="Karte schließen">✕</button>
@@ -43,15 +51,35 @@
 {% if item.geo %}{% set ca = '' if item.exact_location else 'ca. ' %}<div class="mut">Luftlinie laut OpenStreetMap:
 {% if item.geo.water_m is not none %}nächstes Gewässer {{item.geo.water_name or item.geo.water_kind}} {{ca}}{{item.geo.water_m|dist}}{% else %}kein See im Umkreis von {{item.geo.water_radius // 1000}} km{% endif %} ·
 {% if item.geo.shop_m is not none %}Laden {{item.geo.shop_name or ''}} {{ca}}{{item.geo.shop_m|dist}}{% else %}kein Laden im Umkreis von {{item.geo.shop_radius // 1000}} km{% endif %}</div>{% endif %}
-{% endif %}
-{% if item.amenities %}<details><summary>Ausstattung ({{item.amenities|length}})</summary>
-<div class="chips small">{% for a in item.amenities %}<span>{{a}}</span>{% endfor %}</div></details>{% endif %}
+</section>{% endif %}
+{% if item.ai and item.ai.kurz %}<section><div class="aibox"><p>{{item.ai.kurz}}</p>
+{% if item.ai.hinweise %}<ul>{% for h in item.ai.hinweise %}<li>{{h}}</li>{% endfor %}</ul>{% endif %}
+<span class="mut small">KI-Kurzfassung</span></div></section>{% endif %}
+{% if item.description or item.long_description %}<section><h2>Beschreibung</h2>
+{% if item.description %}<p class="mut" style="margin-top:0">{{item.description}}</p>{% endif %}
+{% if item.long_description %}<div class="desc" id="desc">{{item.long_description}}</div>
+<button type="button" class="more" id="more" hidden>Mehr lesen</button>{% endif %}
+</section>{% endif %}
+{% if item.rv %}<section class="reviews">{% include "_reviews.html" %}</section>{% endif %}
+{% if item.sleeping %}<section><h2>Schlafaufteilung</h2><ul class="boxes">{% for s in item.sleeping %}<li>{{s}}</li>{% endfor %}</ul></section>{% endif %}
+{% if item.amenities %}<section><details><summary>Ausstattung ({{item.amenities|length}})</summary>
+<div class="chips small">{% for a in item.amenities %}<span>{{a}}</span>{% endfor %}</div></details></section>{% endif %}
 {% if not item.has_details %}<p class="mut">Alle Bilder und die ausführliche Beschreibung werden beim nächsten Suchlauf geladen.</p>{% endif %}
-<p><a href="{{item.url}}" target="_blank" rel="noopener">Beim Anbieter ansehen</a></p></div></div>
-<div class="row stick">
-<form id="no" method="post" action="/swipe/{{item.id}}"><input type="hidden" name="verdict" value="rejected"><button class="n">✕ Nein</button></form>
-<form id="yes" method="post" action="/swipe/{{item.id}}"><input type="hidden" name="verdict" value="liked"><button class="y">♥ Gefällt</button></form>
-</div><p class="mut">Noch {{left}} offen · Karte nach rechts wischen = Gefällt, nach links = Nein (Pfeiltasten ← →) · Bild antippen für Vollbild</p>
-{% else %}<p>Nichts Neues für diese Etappe. Die nächste Suche läuft automatisch.</p>
-<form method="post" action="/scan"><button style="background:var(--ac)">Jetzt suchen</button></form>{% endif %}
+<section><a class="btnlink" href="{{item.url}}" target="_blank" rel="noopener">Bei {{item.source}} ansehen
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/></svg></a></section>
+<p class="mut">Karte nach rechts wischen = Gefällt, nach links = Nein (Pfeiltasten ← →). Foto: links/rechts antippen = blättern, Mitte = Vollbild.</p>
+</div>
+
+<div class="acts">
+<form id="no" method="post" action="/swipe/{{item.id}}"><input type="hidden" name="verdict" value="rejected">
+<button class="rb nein" aria-label="Nein"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></form>
+<a class="rb mid" href="{{item.url}}" target="_blank" rel="noopener" aria-label="Bei {{item.source}} ansehen" title="Bei {{item.source}} ansehen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+<form id="yes" method="post" action="/swipe/{{item.id}}"><input type="hidden" name="verdict" value="liked">
+<button class="rb ja" aria-label="Gefällt"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button></form>
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:40px 20px"><h2 style="margin-top:0">Alles angesehen</h2>
+<p class="mut">Nichts Neues für diese Etappe. Die nächste Suche läuft automatisch.</p>
+<form method="post" action="/scan" style="max-width:240px;margin:0 auto"><button style="background:var(--ac)">Jetzt suchen</button></form></div>
+{% endif %}
 {% endif %}{% endblock %}
