@@ -53,6 +53,12 @@ label{display:block;margin:8px 0;font-size:14px}table{width:100%;font-size:14px}
 .gal.full .strip img{height:100%;object-fit:contain;cursor:zoom-out}
 .gal.full .nav,.gal.full .cnt{display:block}.gal.full .bars{display:none}
 @media(hover:none){.gal.full .prev,.gal.full .next{display:none}}
+/* Favoriten-Galerie: in der Liste direkt wischen, Zaehler immer sichtbar, Pfeile nur mit Maus */
+.favgal:not(.full) .strip img{height:260px}.favgal .cnt{display:block}
+@media(hover:hover){.favgal .prev,.favgal .next{display:block}}
+.favgal.one .prev,.favgal.one .next,.favgal.one .cnt{display:none}
+.favacts{display:flex;gap:10px;margin:12px 0}.favacts>*{flex:1;margin:0}
+.favacts button{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0;font-size:16px}
 /* Swipe-Karte: Foto fuellt die Karte, Text unten auf dunklem Verlauf */
 .card.swipe{position:relative;height:clamp(420px,calc(100svh - 236px),680px);background:#0F1A16;color:#fff;
   border-radius:26px;box-shadow:0 12px 30px #14201B38;touch-action:pan-y;user-select:none;-webkit-user-select:none}
@@ -120,9 +126,9 @@ h4{margin:14px 0 4px;font-size:15px}.sleep{margin:0;padding-left:20px;font-size:
 .cmp .gone{color:var(--no);font-weight:600}
 /* Vergebene Favoriten: alles grau, nur Stempel und Durchstreichung rot */
 .fav{position:relative}
-.fav.taken img,.fav.taken .b>*:not(.ttl):not(.takenform){filter:grayscale(1);opacity:.45}
+.fav.taken .gal:not(.full) img,.fav.taken .b>*:not(.ttl):not(.takenform):not(.favacts){filter:grayscale(1);opacity:.45}
 .fav.taken .ttl{color:var(--mut);text-decoration:line-through;text-decoration-color:var(--no);text-decoration-thickness:3px}
-.gonestamp{position:absolute;top:60px;left:50%;z-index:2;transform:translateX(-50%) rotate(-10deg);padding:6px 18px;
+.gonestamp{position:absolute;pointer-events:none;top:60px;left:50%;z-index:2;transform:translateX(-50%) rotate(-10deg);padding:6px 18px;
   border:4px solid var(--no);border-radius:12px;color:var(--no);background:#fffe;font:700 28px var(--head);
   letter-spacing:2px;text-transform:uppercase}
 .takenform{margin-top:10px;font-size:14px}.takenform button{width:auto;padding:6px 12px;font-size:14px;background:var(--bg);
@@ -168,28 +174,40 @@ details{margin:12px 0}summary{cursor:pointer;color:var(--ac)}
 </nav></header>
 <main>{% block c %}{% endblock %}</main>
 <script>
-const gal=document.getElementById('gal');
-if(gal){
-  // Auf der Karte: links/rechts tippen = Bild zurueck/vor, Mitte = Vollbild. Im Vollbild wischen/Pfeile.
-  const strip=gal.querySelector('.strip'),n=strip.children.length,gi=document.getElementById('gi'),bars=gal.querySelectorAll('.bars i');
-  const full=()=>gal.classList.contains('full');
+// Galerien: eine auf der Swipe-Karte (#gal), je eine pro Favorit (.favgal).
+// Swipe-Karte: links/rechts tippen = Bild zurueck/vor, Mitte = Vollbild. Favorit: direkt wischen, antippen = Vollbild.
+let galOpen=null;
+document.querySelectorAll('.gal').forEach(gal=>{
+  const strip=gal.querySelector('.strip'),imgs=strip.children,n=imgs.length,gi=gal.querySelector('.gi'),bars=gal.querySelectorAll('.bars i');
+  const fav=gal.classList.contains('favgal'),full=()=>gal.classList.contains('full');
   const cur=()=>Math.round(strip.scrollLeft/strip.clientWidth);
-  const mark=()=>{const i=cur();gi.textContent=i+1;bars.forEach((b,k)=>b.classList.toggle('on',k===i))};
-  const go=i=>strip.scrollTo({left:Math.max(0,Math.min(n-1,i))*strip.clientWidth,behavior:full()?'smooth':'auto'});
+  // Nachbarbilder vorladen, sonst wischt man auf leere Flaechen (loading=lazy)
+  const preload=i=>{for(let k=Math.max(0,i-1);k<=Math.min(n-1,i+2);k++)imgs[k].loading='eager'};
+  const mark=()=>{const i=cur();gi.textContent=i+1;bars.forEach((b,k)=>b.classList.toggle('on',k===i));preload(i)};
+  const go=i=>strip.scrollTo({left:Math.max(0,Math.min(n-1,i))*strip.clientWidth,behavior:fav||full()?'smooth':'auto'});
   strip.addEventListener('scroll',mark,{passive:true});
-  gal.querySelector('.prev')?.addEventListener('click',()=>go(cur()-1));
-  gal.querySelector('.next')?.addEventListener('click',()=>go(cur()+1));
+  if(imgs[0].complete)preload(0);else imgs[0].addEventListener('load',()=>preload(0),{once:true});
+  gal.querySelector('.prev').addEventListener('click',()=>go(cur()-1));
+  gal.querySelector('.next').addEventListener('click',()=>go(cur()+1));
   const toggle=()=>{const i=cur();gal.classList.toggle('full');document.body.style.overflow=full()?'hidden':'';
+    galOpen=full()?{toggle,step:d=>go(cur()+d)}:null;
     requestAnimationFrame(()=>strip.scrollTo({left:i*strip.clientWidth}))};
   strip.addEventListener('click',e=>{
     if(window.swipeMoved)return;
-    if(full()){toggle();return}
+    if(fav||full()){toggle();return}
     const r=strip.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
     if(n>1&&x<.3)go(cur()-1);else if(n>1&&x>.7)go(cur()+1);else toggle()});
   gal.querySelector('.close').addEventListener('click',toggle);
-  window.galKey=e=>{if(!full())return false;
-    if(e.key==='Escape')toggle();else if(e.key==='ArrowRight')go(cur()+1);else if(e.key==='ArrowLeft')go(cur()-1);return true};
-}
+});
+window.galKey=e=>{if(!galOpen)return false;
+  if(e.key==='Escape')galOpen.toggle();else if(e.key==='ArrowRight')galOpen.step(1);else if(e.key==='ArrowLeft')galOpen.step(-1);return true};
+// Favorit geloescht: Seite laedt neu, an derselben Stelle bleiben
+document.querySelectorAll('.delform').forEach(f=>f.addEventListener('submit',e=>{
+  if(!confirm('Aus den Favoriten löschen? Das Haus wird nie wieder angezeigt.')){e.preventDefault();return}
+  sessionStorage.setItem('favY',scrollY)}));
+if(location.pathname==='/liked'&&sessionStorage.getItem('favY')!==null){
+  const y=+sessionStorage.getItem('favY');sessionStorage.removeItem('favY');
+  requestAnimationFrame(()=>scrollTo({top:y,behavior:'instant'}))}
 const mb=document.getElementById('mapbox');
 if(mb&&window.L){
   const ll=[+mb.dataset.lat,+mb.dataset.lon],exact=mb.dataset.exact==='1';

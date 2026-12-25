@@ -89,6 +89,9 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
 - Favoriten (`/liked`, `main.fav_groups`, gleiches Farbschema, Aufbau unveraendert): gruppiert nach Etappe, je Etappe eine Leaflet-Karte (`.favmap`) mit
   nummerierten Pins; dieselbe Nummer steht als Kreis am Favoriten. Pin antippen = Popup (Bild, Preis, "Zum Favoriten"),
   Nummer am Favoriten antippen = Pin auf der Karte zeigen. Vergebene Pins grau. Karte antippen = Vollbild.
+  Je Favorit eine Galerie mit allen Bildern (`.gal.favgal`, gleiches Skript in `base.html` wie die Swipe-Karte): direkt wischen,
+  antippen = Vollbild, mit Maus Pfeile. Roter Knopf "Löschen" (`.delform`) unter den Eckdaten, mit Rueckfrage → `rejected`;
+  danach bleibt die Seite an derselben Stelle.
 - `diagnose.py` – Standalone-Skript (nur stdlib), speichert Roh-Antworten der Portale
 - Scheduler: APScheduler im Prozess, Intervall `SCAN_INTERVAL_HOURS` (Standard 84),
   gerechnet ab dem letzten Lauf in `runs` (uebersteht Neustarts); manuell ueber "Jetzt suchen"
