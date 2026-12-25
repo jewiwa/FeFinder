@@ -12,7 +12,7 @@
   {% if item.images|length > 1 and item.images|length <= 15 %}<div class="bars" aria-hidden="true">{% for src in item.images %}<i class="{{'on' if loop.first}}"></i>{% endfor %}</div>{% endif %}
   <button type="button" class="nav prev" aria-label="Vorheriges Bild">‹</button>
   <button type="button" class="nav next" aria-label="Nächstes Bild">›</button>
-  <span class="cnt"><span id="gi">1</span> / {{item.images|length}}</span>
+  <span class="cnt"><span class="gi">1</span> / {{item.images|length}}</span>
   <button type="button" class="nav close" aria-label="Schließen">✕</button>
 </div>
 {% else %}<div class="noimg"><svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9H3z"/><path d="M10 20v-6h4v6"/></svg></div>{% endif %}
