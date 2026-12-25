@@ -1,0 +1,139 @@
+{% extends "base.html" %}{% block c %}
+<style>
+main{max-width:1100px}
+.dtools{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:10px}.dtools::-webkit-scrollbar{display:none}
+.fchip{flex:none;width:auto;display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border-radius:999px;border:1px solid var(--line);
+  background:none;color:var(--mut);font:500 14px Inter,system-ui,sans-serif}
+.fchip i{width:11px;height:11px;border-radius:50%;background:var(--c);opacity:.35}
+.fchip[aria-pressed=true]{background:var(--card);color:var(--fg)}.fchip[aria-pressed=true] i{opacity:1}
+.fchip:focus-visible,.dlist button:focus-visible,.psheet button:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.dwrap{position:relative;border-radius:20px;overflow:hidden;box-shadow:0 4px 18px #14201B14}
+#dmap{height:clamp(340px,62svh,720px);z-index:0}
+.ppin{width:30px;height:30px;border-radius:50%;background:var(--c);border:2px solid #fff;box-shadow:0 1px 4px #0007;color:#fff;
+  display:flex;align-items:center;justify-content:center}
+.ppin.wish{width:36px;height:36px;margin:-3px;border:3px solid #FFC93C}
+.hpin{width:30px;height:30px;border-radius:9px;background:#1F5F8B;border:2px solid #fff;box-shadow:0 1px 4px #0007;color:#fff;
+  display:flex;align-items:center;justify-content:center}.hpin.small{width:20px;height:20px;border-radius:6px;opacity:.85}
+.dlist{list-style:none;margin:0;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.dlist button{display:flex;align-items:center;gap:12px;text-align:left;background:var(--card);color:var(--fg);border-radius:14px;padding:10px 12px;font:500 15px/1.3 Inter,system-ui,sans-serif}
+.dlist .ppin{flex:none}.dlist small{display:block;color:var(--mut);font-weight:400;font-size:13px}
+.psheet{position:fixed;left:0;right:0;bottom:0;z-index:30;max-width:560px;margin:0 auto;max-height:72svh;overflow-y:auto;overscroll-behavior:contain;
+  background:var(--card);border-radius:24px 24px 0 0;box-shadow:0 -8px 40px #0005;padding:18px 18px 0}
+.psheet[hidden]{display:none}.psheet h2{margin:0 52px 2px 0;font-size:22px;overflow-wrap:anywhere}
+.psheet .x{position:absolute;top:12px;right:12px;z-index:2;width:44px;height:44px;padding:0;border-radius:50%;background:var(--chip);color:var(--fg);font-size:18px}
+.psheet img{width:100%;height:210px;object-fit:cover;border-radius:16px;margin-top:12px;display:block;background:#8883}
+.psheet .txt{white-space:pre-line;font-size:15px;line-height:1.5;margin:4px 0 0;overflow-wrap:anywhere}
+.psheet .vote{display:flex;gap:10px;position:sticky;bottom:0;background:var(--card);padding:12px 0 calc(16px + env(safe-area-inset-bottom))}
+.psheet .vote button{padding:13px 8px;font-size:15px}.psheet .vote .n{background:var(--chip);color:var(--no)}
+.psheet .srcs{font-size:14px;margin-top:14px}
+@media(min-width:900px){.psheet{left:auto;right:24px;bottom:24px;margin:0;width:420px;border-radius:24px;max-height:80svh}}
+</style>
+<div class="legbar"><nav class="tabs" aria-label="Etappen">{% for l in legs %}<a href="/entdecken?leg={{l.id}}" class="{{'on' if cur and l.id==cur.id}}">{{l.name}}</a>{% endfor %}</nav></div>
+{% if not cur %}<p>Noch keine Etappen. <a href="/legs">Etappe anlegen</a></p>
+{% else %}
+{% if scan.running %}<p class="note" role="status">Suche läuft … {{scan.step}}<br><a href="/entdecken?leg={{cur.id}}">Aktualisieren</a></p>{% endif %}
+{% if not region or not places %}<div class="sheet"><h2>Noch keine Orte gesammelt</h2>
+<p>Die App sucht rund um „{{cur.location}}“ nach Natur, Badestellen, Wanderwegen, Tierparks, Museen und sehenswerten Orten. Das dauert einige Minuten.</p>
+{% else %}
+<div class="dtools" role="group" aria-label="Filter">
+<button class="fchip" type="button" data-f="wish" aria-pressed="false" style="--c:#FFC93C"><i></i>Nur Wunschorte</button>
+{% for k, (label, color) in cats.items() %}<button class="fchip" type="button" data-cat="{{k}}" aria-pressed="true" style="--c:{{color}}"><i></i>{{label}}</button>{% endfor %}
+<button class="fchip" type="button" data-f="liked" aria-pressed="true" style="--c:#1F5F8B"><i></i>Favoriten-Häuser</button>
+<button class="fchip" type="button" data-f="homes" aria-pressed="false" style="--c:#1F5F8B"><i></i>Alle Häuser</button></div>
+<div class="dwrap"><div id="dmap"></div></div>
+<p class="mut">Die wichtigsten Orte im Ausschnitt haben ein Symbol, weitere sind kleine Punkte. Hineinzoomen zeigt mehr.</p>
+<h3 id="dcount"></h3><ul class="dlist" id="dlist"></ul><div>
+{% endif %}
+{% if not scan.running %}<form method="post" action="/places/scan" style="margin:18px 0"><input type="hidden" name="leg" value="{{cur.id}}">
+<button style="background:var(--ac)">{{'Orte neu suchen' if places else 'Jetzt Orte suchen'}}</button></form>{% endif %}
+<p class="mut">Daten: OpenStreetMap (ODbL), Wikidata, Wikipedia und Wikivoyage (CC BY-SA), Naturvårdsverket. Aktualisierung alle 30 Tage.</p></div>
+<div class="psheet" id="psheet" role="dialog" aria-labelledby="ptitle" hidden></div>
+{% endif %}{% endblock %}
+{% block js %}{% if region and places %}<script>
+(()=>{
+const DATA={{dict(places=places,homes=homes,bbox=region.bbox)|tojson}},CATS={{cats|tojson}};
+if(!window.L)return;
+const P={natur:'M12 3 6 12h3l-4 6h14l-4-6h3zM12 18v3',baden:'M3 11c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
+  wandern:'m3 19 6-11 4 7 2-3 6 7zM16 5h.01',familie:'M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4',sehen:'M4 9l8-5 8 5zM6 9v9M12 9v9M18 9v9M4 20h16',
+  stadt:'M4 21V9l5-3v15M9 21V11h11v10M13 15h.01M17 15h.01M3 21h18',essen:'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 1-4 5-4 9h4',haus:'M4 12l8-8 8 8M6 10v10h12V10'};
+const svg=(k,s=17)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const safe=u=>/^https?:\/\//.test(u||'')?esc(u):'';
+const pin=p=>`<div class="ppin${p.wish?' wish':''}" style="--c:${CATS[p.cat][1]}">${svg(p.cat)}</div>`;
+// Filter ueberleben Seitenwechsel
+let st={off:[],wish:false,liked:true,homes:false};
+try{st={...st,...JSON.parse(localStorage.getItem('entdecken')||'{}')}}catch(e){}
+const [s,w,n,e]=DATA.bbox,map=L.map('dmap',{zoomControl:false}).fitBounds([[s,w],[n,e]]);
+L.control.zoom({position:'topright'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,
+  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+const dots=L.canvas({padding:.2,tolerance:6}),layer=L.layerGroup().addTo(map),homes=L.layerGroup().addTo(map);
+const list=document.getElementById('dlist'),count=document.getElementById('dcount'),sheet=document.getElementById('psheet');
+const MAX_PINS=60,GAP=34;
+function draw(){
+  const b=map.getBounds();
+  const vis=DATA.places.filter(p=>!p.gone&&(st.wish?p.wish:!st.off.includes(p.cat))&&b.contains([p.lat,p.lon]))
+    .sort((x,y)=>y.wish-x.wish||y.score-x.score);
+  layer.clearLayers();
+  const used=[];
+  vis.forEach(p=>{
+    const xy=map.latLngToContainerPoint([p.lat,p.lon]);
+    if(p.wish||used.length<MAX_PINS&&!used.some(q=>Math.abs(q.x-xy.x)<GAP&&Math.abs(q.y-xy.y)<GAP)){
+      used.push(xy);
+      L.marker([p.lat,p.lon],{title:p.name,alt:p.name,zIndexOffset:p.wish?800:0,icon:L.divIcon({className:'',html:pin(p),iconSize:[30,30],iconAnchor:[15,15]})})
+        .on('click',()=>open(p)).addTo(layer);
+    }else L.circleMarker([p.lat,p.lon],{renderer:dots,radius:4,weight:1,color:'#fff',fillColor:CATS[p.cat][1],fillOpacity:.85})
+        .bindTooltip(esc(p.name)).on('click',()=>open(p)).addTo(layer);
+  });
+  homes.clearLayers();
+  DATA.homes.filter(h=>(h.liked?st.liked||st.homes:st.homes)&&b.contains([h.lat,h.lon])).forEach(h=>{
+    const z=h.liked?30:20;
+    L.marker([h.lat,h.lon],{title:h.title,alt:h.title,zIndexOffset:h.liked?1000:-500,
+      icon:L.divIcon({className:'',html:`<div class="hpin${h.liked?'':' small'}">${svg('haus',h.liked?17:11)}</div>`,iconSize:[z,z],iconAnchor:[z/2,z/2]})})
+     .bindPopup(`<div class="pop">${safe(h.img)?`<img src="${safe(h.img)}" alt="">`:''}<b>${esc(h.title)}</b><br>${esc(h.source)} · ${esc(h.price)}`+
+       `${h.liked?`<a href="/liked#l${h.id}">Zum Favoriten</a>`:''}<a href="${safe(h.url)}" target="_blank" rel="noopener">Beim Anbieter ansehen</a></div>`,{autoPan:false}).addTo(homes)});
+  count.textContent=vis.length?`${vis.length} Orte im Kartenausschnitt`:st.wish?'Hier noch keine Wunschorte':'Keine Orte im Ausschnitt';
+  list.innerHTML='';
+  vis.slice(0,24).forEach(p=>{const li=document.createElement('li'),bt=document.createElement('button');bt.type='button';
+    bt.innerHTML=`${pin(p)}<span>${esc(p.name)}<small>${esc(p.kind||CATS[p.cat][0])}${p.wish?' · Wunschort':''}</small></span>`;
+    bt.onclick=()=>open(p);li.append(bt);list.append(li)});
+}
+let cur=null,back=null;
+const close=()=>{sheet.hidden=true;cur=null;back&&back.isConnected&&back.focus();back=null};
+async function open(p){
+  back=document.activeElement;cur=p;
+  let d;
+  try{const r=await fetch('/place/'+p.id);if(!r.ok)throw 0;d=await r.json()}
+  catch(e){if(cur===p){sheet.innerHTML='<button class="x" type="button" aria-label="Schließen">✕</button><h2 id="ptitle">Ort konnte nicht geladen werden</h2><p>Bitte später noch einmal antippen.</p>';
+    sheet.hidden=false;sheet.querySelector('.x').onclick=close}return}
+  if(cur!==p)return;   // inzwischen einen anderen Ort angetippt
+  const text=(t,i)=>`<div class="mut" style="margin-top:14px">${esc(t.source)}${t.lang==='sv'?' (Schwedisch)':t.lang==='en'?' (Englisch)':''}${t.lang&&t.lang!=='de'?
+    ` · <a target="_blank" rel="noopener" href="https://translate.google.com/?sl=${t.lang}&tl=de&op=translate&text=${encodeURIComponent(t.text.slice(0,1500))}">übersetzen</a>`:''}</div><p class="txt">${esc(t.text)}</p>`;
+  const [first,...rest]=d.texts;
+  const file=(d.image||'').match(/Special:FilePath\/([^?]+)/);
+  sheet.innerHTML=`<button class="x" type="button" aria-label="Schließen">✕</button><h2 id="ptitle">${esc(d.name)}</h2>
+    <div class="mut">${esc(d.kind||d.cat_name)}</div>
+    ${safe(d.image)?`<img src="${safe(d.image)}" alt="${esc(d.name)}">${file?`<a class="small credit" target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${esc(file[1])}">Bild: Wikimedia Commons</a>`:''}`:''}
+    ${d.facts.length?`<div class="chips">${d.facts.map(f=>`<span>${esc(f)}</span>`).join('')}</div>`:''}
+    ${first?text(first):'<p class="mut">Zu diesem Ort gibt es noch keine Beschreibung.</p>'}
+    ${rest.length?`<details><summary>Weitere Texte (${rest.length})</summary>${rest.map(text).join('')}</details>`:''}
+    <div class="srcs">Quellen: ${d.sources.map(q=>safe(q.url)?`<a href="${safe(q.url)}" target="_blank" rel="noopener">${esc(q.source)}</a>`:esc(q.source)).join(', ')}</div>
+    <div class="srcs">${safe(d.website)?`<a href="${safe(d.website)}" target="_blank" rel="noopener">Website</a> · `:''}<a href="https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lon}" target="_blank" rel="noopener">In Google Maps öffnen</a></div>
+    <div class="vote"><button type="button" class="n" data-s="rejected">Uninteressant</button><button type="button" class="y" data-s="${p.wish?'new':'wish'}">${p.wish?'Kein Wunschort mehr':'Will ich hin'}</button></div>`;
+  sheet.hidden=false;sheet.scrollTop=0;
+  sheet.querySelector('img')?.addEventListener('error',e=>{e.target.remove();sheet.querySelector('.credit')?.remove()});
+  sheet.querySelector('.x').onclick=close;sheet.querySelector('.x').focus({preventScroll:true});
+  sheet.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{
+    const v=b.dataset.s;b.disabled=true;
+    try{const r=await fetch('/place/'+p.id,{method:'POST',body:new URLSearchParams({status:v})});if(!r.ok)throw 0}
+    catch(e){b.disabled=false;b.textContent='Nicht gespeichert, nochmal?';return}
+    p.wish=v==='wish';p.gone=v==='rejected';close();draw()});
+}
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!sheet.hidden)close()});
+document.querySelectorAll('.fchip').forEach(b=>{
+  const c=b.dataset.cat,f=b.dataset.f,show=()=>b.setAttribute('aria-pressed',c?!st.off.includes(c):!!st[f]);
+  show();b.onclick=()=>{if(c)st.off=st.off.includes(c)?st.off.filter(x=>x!==c):[...st.off,c];else st[f]=!st[f];
+    try{localStorage.setItem('entdecken',JSON.stringify(st))}catch(e){}show();draw()}});
+map.on('moveend',draw);draw();
+})();
+</script>{% endif %}{% endblock %}

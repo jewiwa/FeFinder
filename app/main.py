@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from apscheduler.schedulers.background import BackgroundScheduler
 from datetime import date
-from . import db, runner, tags, availability, reviews, ai
+from . import db, runner, tags, availability, reviews, ai, places
 from .scrapers.stugknuten import StugknutenScraper
 
 HOURS = int(os.environ.get("SCAN_INTERVAL_HOURS", "84"))
@@ -66,7 +66,7 @@ def next_scan():
     """Naechster Lauf = letzter Lauf + Intervall. Steht in der DB und uebersteht so Neustarts und
     Updates. Noch nie gelaufen oder ueberfaellig: kurz nach dem Start."""
     with db.conn() as c:
-        last = c.execute("SELECT MAX(started) FROM runs").fetchone()[0]
+        last = c.execute("SELECT MAX(started) FROM runs WHERE source NOT LIKE 'Orte:%'").fetchone()[0]
     soon = datetime.now(timezone.utc) + timedelta(seconds=10)
     if not last:
         return soon
@@ -258,11 +258,50 @@ def set_taken(lid: int, value: str = Form(...)):
         c.execute("UPDATE listings SET taken=? WHERE id=?", (v, lid))
     return RedirectResponse(f"/liked#l{lid}", 303)
 
+@app.get("/entdecken")
+def discover(request: Request, leg: int | None = None):
+    """Karte mit Orten/Attraktionen und Haeusern der Etappe."""
+    with db.conn() as c:
+        legs = [dict(r) for r in c.execute("SELECT * FROM legs ORDER BY checkin")]
+        cur = next((l for l in legs if l["id"] == leg), legs[0] if legs else None)
+        reg = json.loads(cur["region"] or "null") if cur else None
+        if reg and reg["loc"] != cur["location"]:
+            reg = None   # Ort der Etappe geaendert, Region noch nicht neu bestimmt
+        found = places.pins(c, reg["bbox"]) if reg else []
+        homes = [dict(r) for r in c.execute(
+            "SELECT id,title,source,url,image,price_total,currency,lat,lon,status FROM listings WHERE leg_id=? AND status!='rejected' "
+            "AND dup_of IS NULL AND lat IS NOT NULL AND lon IS NOT NULL ORDER BY status='liked' DESC", (cur["id"],))] if cur else []
+    homes = [dict(id=h["id"], title=h["title"], source=h["source"], url=h["url"], img=h["image"], price=price_text(h),
+                  lat=h["lat"], lon=h["lon"], liked=h["status"] == "liked") for h in homes]
+    return templates.TemplateResponse(request, "discover.html", dict(
+        legs=legs, cur=cur, region=reg, places=found, homes=homes, cats=places.CATEGORIES, scan=runner.status))
+
+@app.get("/place/{pid}")
+def place(pid: int):
+    with db.conn() as c:
+        p = places.detail(c, pid)
+    return p or JSONResponse(dict(error="unbekannt"), 404)
+
+@app.post("/place/{pid}")
+def rate_place(pid: int, status: str = Form(...)):
+    if status not in ("new", "wish", "rejected"):
+        return JSONResponse(dict(error="status"), 400)
+    with db.conn() as c:
+        ok = c.execute("UPDATE places SET status=? WHERE id=?", (status, pid)).rowcount
+    return dict(ok=True) if ok else JSONResponse(dict(error="unbekannt"), 404)
+
+@app.post("/places/scan")
+def scan_places(leg: int | None = Form(None)):
+    if not runner.status["running"]:
+        runner.status.update(running=True, step="startet")
+        sched.add_job(runner.run_places, id="places", replace_existing=True, misfire_grace_time=None)
+    return RedirectResponse(f"/entdecken?leg={leg}" if leg else "/entdecken", 303)
+
 @app.get("/legs")
 def legs_page(request: Request):
     with db.conn() as c:
         legs = [dict(r) for r in c.execute("SELECT * FROM legs ORDER BY checkin")]
-        runs = [dict(r) for r in c.execute("SELECT * FROM runs ORDER BY id DESC LIMIT 15")]
+        runs = [dict(r) for r in c.execute("SELECT * FROM runs ORDER BY id DESC LIMIT 25")]
     return templates.TemplateResponse(request, "legs.html", dict(
         legs=legs, runs=runs, scan=runner.status, hours=HOURS, ai_cfg=ai.config(), next_run=sched.get_job("scan").next_run_time))
 

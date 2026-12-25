@@ -1,5 +1,5 @@
 import logging, threading
-from . import db, dedupe, geo, availability, ai
+from . import db, dedupe, geo, availability, ai, places
 from .scrapers import SCRAPERS
 from .scrapers.base import Scraper
 
@@ -9,12 +9,19 @@ _lock = threading.Lock()
 status = {"running": False, "step": ""}   # fuer die Anzeige unter /legs
 
 def run_all():
+    _locked(_run)
+
+def run_places():
+    """Nur die Orte-Suche (Knopf auf /entdecken), auch wenn die Daten noch frisch sind."""
+    _locked(lambda: places.run(status, force=True))
+
+def _locked(job):
     """Ein Suchlauf zur Zeit: Laeuft schon einer (manuell oder geplant), passiert nichts."""
     if not _lock.acquire(blocking=False):
         return
     status.update(running=True, step="")
     try:
-        _run()
+        job()
     finally:
         status.update(running=False, step="")
         _lock.release()
@@ -45,6 +52,10 @@ def _run():
     _dedupe()
     _geo()
     _ai()
+    try:
+        places.run(status)
+    except Exception as e:
+        log.exception("Orte-Suche fehlgeschlagen: %s", e)
     _availability()
 
 def _dedupe():
