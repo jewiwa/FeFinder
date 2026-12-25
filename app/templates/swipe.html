@@ -3,7 +3,7 @@
 {% block c %}
 {% if not legs %}<p>Noch keine Etappe angelegt. <a href="/legs">Jetzt anlegen</a></p>{% else %}
 <div class="legbar"><nav class="tabs" aria-label="Etappen">{% for l in legs %}<a href="/?leg={{l.id}}" class="{{'on' if l.id==cur}}">{{l.name}}</a>{% endfor %}</nav>
-<span class="left">{{left}} offen</span></div>
+<a class="left" href="/?leg={{cur}}{{'' if sort == 'umgebung' else '&sort=umgebung'}}" title="Reihenfolge wechseln">{{left}} offen · {{'Umgebung zuerst' if sort == 'umgebung' else 'Bewertung zuerst'}}</a></div>
 {% if item %}
 <article class="card swipe" id="swipecard">
 {% if item.images %}
@@ -71,10 +71,10 @@
 </div>
 
 <div class="acts">
-<form id="no" method="post" action="/swipe/{{item.id}}"><input type="hidden" name="verdict" value="rejected">
+<form id="no" method="post" action="/swipe/{{item.id}}"><input type="hidden" name="verdict" value="rejected"><input type="hidden" name="sort" value="{{sort}}">
 <button class="rb nein" aria-label="Nein"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></form>
 <a class="rb mid" href="{{item.url}}" target="_blank" rel="noopener" aria-label="Bei {{item.source}} ansehen" title="Bei {{item.source}} ansehen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
-<form id="yes" method="post" action="/swipe/{{item.id}}"><input type="hidden" name="verdict" value="liked">
+<form id="yes" method="post" action="/swipe/{{item.id}}"><input type="hidden" name="verdict" value="liked"><input type="hidden" name="sort" value="{{sort}}">
 <button class="rb ja" aria-label="Gefällt"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button></form>
 </div>
 {% else %}

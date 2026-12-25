@@ -14,6 +14,7 @@ PER_CAT = 8          # Kandidaten je Haus und Kategorie
 SHOW, SHOW_PER_CAT = 12, 3
 BATCH, MAX_PER_RUN = 15, 300
 VERSION = 1
+HIGH_SCORE = 45
 SKIP_KINDS = {"Ort", "Kirche", "See", "Berg", "Restaurant", "Café / Bäckerei", "Schutzgebiet"}
 STUFEN = {3: "Lohnt sich", 2: "Ganz nett", 1: "Eher nicht"}
 DEFAULT_PROFILE = ("Familie mit Kindern. Uns gefallen Wandern, Natur, Museen, Seen, Kajakfahren (mit eigenem Kajak) "
@@ -74,6 +75,16 @@ def best(home, found):
         if len(out) >= SHOW:
             break
     return out
+
+def highlights(c):
+    """Funktion (lat, lon) → Zahl der Highlights bis NEAR_KM: Wunschorte, KI-Stufe 3, ohne KI-Urteil ein hoher Rang."""
+    good = [p for p in _places(c) if p["status"] == "wish" or ((p["ai"] or {}).get("stufe") == 3)
+            or (not p["ai"] and (p["score"] or 0) >= HIGH_SCORE)]
+    def count(lat, lon):
+        if lat is None or lon is None:
+            return 0
+        return sum(1 for p in good if abs(p["lat"] - lat) < 0.3 and km(lat, lon, p["lat"], p["lon"]) <= NEAR_KM)
+    return count
 
 def for_leg(c, leg_id):
     found = _places(c)

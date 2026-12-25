@@ -69,8 +69,17 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   Stufe 1–3 + Satz in `places.ai`, nach dem Profil unter /settings (`profil.text`). Orte-Routen heissen `/ort/{id}`
   (`/place/{id}` ist die Rangliste der Favoriten). Kategorie `kajak` (eigenes Kajak): Einsetzstellen/Slipanlagen aus OSM.
   Quelle aendert ihre Abfrage → `places.VERSIONS` erhoehen.
-  Naechste Schritte: 2. Research-Agent (Websuche ueber OmniRoute, KI-Zusammenfassung), 3. PDF-Upload von Reisefuehrern
-  (eigenes KI-Modell einstellbar, Seitenzahl als Quelle), 4. "In der Naehe" + Filter bei den Haeusern (bis 30 km nah, bis 60 km Tagesausflug).
+  Web-Recherche (`app/research.py`): `POST {ai.base_url}/search` (OmniRoute-Websuche, Anbieter unter /settings, leer = automatisch),
+  feste Suchmuster DE/SV/EN je Etappe + je Ort rund um die Favoriten, max. `research.max_searches` (20) Suchen und 40 Seiten;
+  Seiten liest die App selbst (robots.txt, nur oeffentliche IPs – App laeuft im Heimnetz!), jede Seite einmal (`research_pages`).
+  Aus, bis "Monatlich suchen" an ist; Knopf "Im Netz recherchieren" auf /entdecken geht immer. Zeile "Orte: Web-Recherche" in `runs`.
+  Reisefuehrer (`app/guides.py`, Seite `/reisefuehrer`, verlinkt auf /entdecken): PDF unter `$DATA_DIR/guides`, Text mit pypdf
+  in Abschnitten von ~9000 Zeichen an die KI (eigene Modelle `ai.pdf_models` moeglich), Fortschritt in `guides.done` (Abbruch →
+  "Auswerten" setzt fort), Scans nicht unterstuetzt. Kalibriert an Baedeker Schweden (450 S., 34 MB, 76 Abschnitte).
+  `app/extract.py` (beide): KI zieht Name/Ort/Kategorie/Text; Koordinate nie von der KI, sondern aus vorhandenem Ort oder
+  Nominatim bei passendem, eindeutigem Namen; sonst bei PDFs `guide_unclear` → von Hand auf der Karte setzen.
+  Haeuser nach Umgebung: `nearby.highlights` (Wunschorte, KI-Stufe 3, ohne KI Rang >= 45; bis 30 km) → Tag auf der Swipe-Karte,
+  Zahl auf /liked, Reihenfolge `/?sort=umgebung`.
 - KI (optional): `app/ai.py`, eingerichtet auf der Seite `/settings` (Tabelle `settings`, Schluessel `ai.*`: Endpunkt,
   API-Key (nie angezeigt, leer = behalten), Modelle eins pro Zeile = Reserve-Reihenfolge, max. pro Lauf, Pause);
   leere Felder fallen auf `AI_BASE_URL`/`AI_API_KEY`/`AI_MODEL`/`AI_MAX_PER_RUN` zurueck. OpenAI-kompatibel

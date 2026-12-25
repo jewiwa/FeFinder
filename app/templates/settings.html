@@ -4,6 +4,15 @@
 <label>Wer fährt mit, was macht ihr gern?<textarea name="profile" rows="4" maxlength="1000">{{profile}}</textarea>
 <span class="mut small">Danach bewertet die KI die Orte rund um eure Favoriten. Ein Alter der Kinder hilft. Der Text geht an den KI-Anbieter.</span></label>
 <button class="y" style="padding:10px">Profil speichern</button></form>
+<h3>Web-Recherche und Reiseführer</h3>
+<form method="post" action="/settings/research" class="settings">
+<label><input type="checkbox" name="on" value="1" style="width:auto" {{'checked' if research.on}}> Monatlich im Netz nach Ausflugszielen suchen</label>
+<label>Suchanbieter in OmniRoute (leer = automatisch)<input name="provider" value="{{research.provider}}" placeholder="z. B. duckduckgo-free, tavily-search, brave-search"></label>
+<label>Max. Suchen pro Lauf<input type="number" name="max_searches" min="1" max="100" value="{{research.max_searches}}"></label>
+<label>Eigene Modelle für Reiseführer (eins pro Zeile, leer = wie unten)<textarea name="pdf_models" rows="2">{{pdf_models}}</textarea>
+<span class="mut small">Kostenlose Zugänge nutzen Texte teils zum Training. Für gekaufte PDFs ggf. ein anderes Modell wählen.</span></label>
+<div class="row3"><button name="action" value="save" class="y">Speichern</button>
+<button name="action" value="test" style="background:var(--ac)">Speichern &amp; Suche testen</button></div></form>
 <h3>KI-Auswertung</h3>
 <p class="mut">Optional. Schreibt pro Haus eine Kurzfassung, fasst die Bewertungen auf Deutsch zusammen (gut/schlecht)
 und ergänzt Tags wie Waschmaschine, Endreinigung oder Bettwäsche. Jeder OpenAI-kompatible Endpunkt geht

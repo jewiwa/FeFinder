@@ -1,5 +1,5 @@
 import logging, threading
-from . import db, dedupe, geo, availability, ai, places, nearby
+from . import db, dedupe, geo, availability, ai, places, nearby, research, guides
 from .scrapers import SCRAPERS
 from .scrapers.base import Scraper
 
@@ -17,6 +17,33 @@ def run_places():
         places.run(status, force=True)
         _rank()
     _locked(job)
+
+def run_research():
+    """Web-Recherche sofort (Knopf auf /entdecken), danach neue Orte bewerten."""
+    def job():
+        _research(force=True)
+        _rank()
+    _locked(job)
+
+def run_guide(gid):
+    """Ein PDF auswerten. Wartet, falls gerade ein anderer Lauf aktiv ist."""
+    with _lock:
+        status.update(running=True, step="Reiseführer")
+        try:
+            guides.process(gid, status)
+            _rank()
+        finally:
+            status.update(running=False, step="")
+
+def _research(force=False):
+    try:
+        res = research.run(status, force)
+    except Exception as e:
+        res = (0, 0, str(e))
+        log.warning("Web-Recherche fehlgeschlagen: %s", e)
+    if res:
+        with db.conn() as c:
+            c.execute("INSERT INTO runs(source,leg_id,found,new,error) VALUES(?,?,?,?,?)", ("Orte: Web-Recherche", None, *res))
 
 def run_rank():
     """Nur die KI-Bewertung der Orte rund um die Favoriten (Knopf auf /entdecken)."""
@@ -74,6 +101,7 @@ def _run():
         places.run(status)
     except Exception as e:
         log.exception("Orte-Suche fehlgeschlagen: %s", e)
+    _research()
     _rank()
     _availability()
 
