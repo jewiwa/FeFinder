@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS legs (
   guests INTEGER DEFAULT 5,
   min_bedrooms INTEGER DEFAULT 2,
   max_price_per_night REAL,
-  active INTEGER DEFAULT 1
+  active INTEGER DEFAULT 1,
+  region TEXT                  -- JSON: Kartenausschnitt fuer die Orte-Suche (places.py)
 );
 CREATE TABLE IF NOT EXISTS listings (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -42,6 +43,30 @@ CREATE TABLE IF NOT EXISTS listings (
 CREATE TABLE IF NOT EXISTS settings (   -- Einstellungen aus der Oberflaeche (/settings), z. B. KI
   key TEXT PRIMARY KEY, value TEXT
 );
+CREATE TABLE IF NOT EXISTS places (     -- Orte/Attraktionen aus allen Quellen (places.py), unabhaengig von Etappen
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,      -- natur | baden | wandern | familie | sehen | stadt | essen
+  kind TEXT,                   -- genauere Bezeichnung, z. B. "Wasserfall"
+  lat REAL NOT NULL, lon REAL NOT NULL,
+  wikidata TEXT,
+  names TEXT,                  -- JSON-Liste vereinfachter Namen fuer den Abgleich
+  image TEXT,
+  data TEXT,                   -- JSON: links, area_ha, length_km, trail_km, website, hours, wiki, voyage
+  score REAL,
+  status TEXT DEFAULT 'new',   -- new | wish | rejected (nur vom Nutzer geaendert)
+  created TEXT DEFAULT CURRENT_TIMESTAMP,
+  updated TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS place_sources (   -- was eine Quelle ueber einen Ort sagt
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  place_id INTEGER NOT NULL REFERENCES places(id) ON DELETE CASCADE,
+  source TEXT NOT NULL, external_id TEXT NOT NULL,
+  url TEXT, text TEXT, lang TEXT,
+  updated TEXT DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(source, external_id)
+);
+CREATE INDEX IF NOT EXISTS place_sources_place ON place_sources(place_id);
 CREATE TABLE IF NOT EXISTS runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   started TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -84,6 +109,8 @@ def init():
         for col, sql in MIGRATIONS.items():
             if col not in cols:
                 c.execute(sql)
+        if "region" not in {r["name"] for r in c.execute("PRAGMA table_info(legs)")}:
+            c.execute("ALTER TABLE legs ADD COLUMN region TEXT")
         if c.execute("SELECT COUNT(*) FROM legs").fetchone()[0] == 0:
             for l in SEED_LEGS:
                 c.execute("""INSERT INTO legs(name,location,checkin,checkout,guests,min_bedrooms,max_price_per_night)

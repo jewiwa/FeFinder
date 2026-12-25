@@ -6,7 +6,7 @@ werden nie wieder angezeigt. Laeuft als Docker-Container auf Unraid im Heimnetz 
 Sprache der Oberflaeche und Kommunikation: Deutsch.
 
 ## Aufbau
-- `app/main.py` – FastAPI: Swipe-Seite `/`, Favoriten `/liked`, Etappen `/legs`, `POST /scan`
+- `app/main.py` – FastAPI: Swipe-Seite `/`, Favoriten `/liked`, Entdecken `/entdecken`, Etappen `/legs`, `POST /scan`
 - `app/db.py` – SQLite (`$DATA_DIR/finder.db`), Tabellen legs/listings/runs, Seed-Etappe
 - `app/runner.py` – fuehrt alle Scraper fuer alle aktiven Etappen aus, protokolliert in `runs`
 - `app/scrapers/` – ein Modul pro Portal, Basisklasse `Scraper.search(leg) -> list[dict]`
@@ -53,6 +53,19 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   ("…, men …"), Themen (Lage, Sauberkeit, Betten, Waschmaschine …) und Kritik-/Lobwoerter je Sprache DE/EN/SV;
   Duplikate fliessen mit ein. Anzeige "★ 4,7 von 5", Liste "Das fanden Gaeste gut/schlecht" mit Original-Zitaten
   (Link "uebersetzen" = Google Translate), Teilnote < 4,5 → Warn-Tag. Kalibriert an 55 Stugknuten-Haeusern (Dez 2026).
+- Orte & Aktivitaeten ("Entdecken", `/entdecken`, Schritt 1 von 4, Dez 2026): `app/places.py` (Datenbank, Zusammenfuehren, Rang,
+  Lauf) und `app/place_sources.py` (feste Quellen ohne KI). Tabellen `places` (ein Pin; `status` new/wish/rejected aendert nur der
+  Nutzer, nie ein Lauf) und `place_sources` (Text/Link je Quelle). Orte haengen nicht an Etappen; `legs.region` (Nominatim: bbox,
+  mind. ±50 km, Laen-Kuerzel) bestimmt den Ausschnitt. Laeuft nach der KI, je Quelle und Etappe alle 30 Tage (settings
+  `places.<leg>.<Quelle>`), Fehler → naechster Lauf; Knopf auf /entdecken erzwingt. Zeilen "Orte: …" in `runs` zaehlen nicht fuer
+  den Such-Zeitplan. Zusammenfuehren: gleiche Wikidata-ID oder gleicher vereinfachter Name (`simple`) in der Naehe.
+  Koordinaten nur aus Quellen/OSM, nie von einer KI; ohne sichere Koordinate kein Pin.
+  Quellen: Wikidata (SPARQL-Box, Klassen `WD_CLASSES`), Naturvårdsverket (REST `naturvardsregistret/rest/v3`, Lage per
+  `extentAsWkt` in SWEREF 99 TM; Wege per WFS `leder_friluftsliv`, bbox in lat,lon), Wikivoyage (vCard/marker, de+en),
+  Wikipedia-Einleitungen, OSM per Overpass (aus der Cloud nicht live testbar). Wikimedia drosselt je IP: 429 → `Retry-After`.
+  Oberflaeche: bis 60 Symbole ohne Ueberlappung, Rest als Punkte; Bilder laedt der Browser von Wikimedia Commons.
+  Naechste Schritte: 2. Research-Agent (Websuche ueber OmniRoute, KI-Zusammenfassung), 3. PDF-Upload von Reisefuehrern
+  (eigenes KI-Modell einstellbar, Seitenzahl als Quelle), 4. "In der Naehe" + Filter bei den Haeusern (bis 30 km nah, bis 60 km Tagesausflug).
 - KI (optional): `app/ai.py`, eingerichtet auf der Seite `/settings` (Tabelle `settings`, Schluessel `ai.*`: Endpunkt,
   API-Key (nie angezeigt, leer = behalten), Modelle eins pro Zeile = Reserve-Reihenfolge, max. pro Lauf, Pause);
   leere Felder fallen auf `AI_BASE_URL`/`AI_API_KEY`/`AI_MODEL`/`AI_MAX_PER_RUN` zurueck. OpenAI-kompatibel
@@ -66,7 +79,7 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   `tags._ai_tags`: KI-Fakten ergaenzen nur, wo die Stichwort-Regeln nichts gefunden haben.
 - Design "Nordisch" (Dez 2026, Entwurf als Design-Canvas): Sandton `#F2EFE8`, Seeblau `#1F5F8B`, Gruen `#1E6B42`,
   Falunrot `#B23A2E`, Farben als CSS-Variablen in `base.html` (mit Dark Mode). Schriften Inter + Space Grotesk lokal
-  unter `app/static/fonts` (OFL, nichts von Google laden). Kopfzeile: Logo + runde Icon-Knoepfe Swipen/Favoriten/Etappen/Einstellungen.
+  unter `app/static/fonts` (OFL, nichts von Google laden). Kopfzeile: Logo + runde Icon-Knoepfe Swipen/Favoriten/Entdecken/Etappen/Einstellungen.
 - Swipen (`swipe.html`, Karte `#swipecard`): Foto fuellt die Karte (Hoehe ~ Bildschirm), unten auf dunklem Verlauf Titel,
   Ort/Portal/Bewertung, 3 Eckdaten, Preis/Nacht + Gesamt, max. 4 Tags; Preisvorteil (`item.deal` aus `price_compare`)
   als Schild oben links. Foto: links/rechts antippen = blaettern (Fortschrittsbalken), Mitte = Vollbild (dort wischen).
