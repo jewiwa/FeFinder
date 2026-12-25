@@ -64,6 +64,11 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   `extentAsWkt` in SWEREF 99 TM; Wege per WFS `leder_friluftsliv`, bbox in lat,lon), Wikivoyage (vCard/marker, de+en),
   Wikipedia-Einleitungen, OSM per Overpass (aus der Cloud nicht live testbar). Wikimedia drosselt je IP: 429 → `Retry-After`.
   Oberflaeche: bis 60 Symbole ohne Ueberlappung, Rest als Punkte; Bilder laedt der Browser von Wikimedia Commons.
+  "Rund um eure Favoriten" (`app/nearby.py`): je Favorit die besten Orte bis 60 km (nah bis 30, Luftlinie), auf /entdecken und
+  als Link auf /liked; Filter "Nur Highlights". Die KI (Einstellungen von `ai.py`) bewertet nur diese Kandidaten in Buendeln,
+  Stufe 1–3 + Satz in `places.ai`, nach dem Profil unter /settings (`profil.text`). Orte-Routen heissen `/ort/{id}`
+  (`/place/{id}` ist die Rangliste der Favoriten). Kategorie `kajak` (eigenes Kajak): Einsetzstellen/Slipanlagen aus OSM.
+  Quelle aendert ihre Abfrage → `places.VERSIONS` erhoehen.
   Naechste Schritte: 2. Research-Agent (Websuche ueber OmniRoute, KI-Zusammenfassung), 3. PDF-Upload von Reisefuehrern
   (eigenes KI-Modell einstellbar, Seitenzahl als Quelle), 4. "In der Naehe" + Filter bei den Haeusern (bis 30 km nah, bis 60 km Tagesausflug).
 - KI (optional): `app/ai.py`, eingerichtet auf der Seite `/settings` (Tabelle `settings`, Schluessel `ai.*`: Endpunkt,

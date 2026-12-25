@@ -126,12 +126,12 @@ def ask(cfg, model, prompt, client):
         raise RuntimeError(f"HTTP {r.status_code}: {r.text[:200]}")
     return r.json()["choices"][0]["message"]["content"]
 
-def ask_json(cfg, prompt, client):
+def ask_json(cfg, prompt, client, parse=None):
     """Modelle der Reihe nach probieren, bis eines gueltiges JSON liefert. Liefert (Ergebnis, Modell)."""
     errors = []
     for model in cfg["models"]:
         try:
-            return parse_json(ask(cfg, model, prompt, client)), model
+            return (parse or parse_json)(ask(cfg, model, prompt, client)), model
         except Exception as e:
             errors.append(f"{model}: {e}")
     raise RuntimeError(" | ".join(errors))

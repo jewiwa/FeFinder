@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS places (     -- Orte/Attraktionen aus allen Quellen (
   image TEXT,
   data TEXT,                   -- JSON: links, area_ha, length_km, trail_km, website, hours, wiki, voyage
   score REAL,
+  ai TEXT,                     -- JSON: Bewertung fuer die Familie (nearby.py)
   status TEXT DEFAULT 'new',   -- new | wish | rejected (nur vom Nutzer geaendert)
   created TEXT DEFAULT CURRENT_TIMESTAMP,
   updated TEXT DEFAULT CURRENT_TIMESTAMP
@@ -113,6 +114,8 @@ def init():
                 c.execute(sql)
         if "region" not in {r["name"] for r in c.execute("PRAGMA table_info(legs)")}:
             c.execute("ALTER TABLE legs ADD COLUMN region TEXT")
+        if "ai" not in {r["name"] for r in c.execute("PRAGMA table_info(places)")}:
+            c.execute("ALTER TABLE places ADD COLUMN ai TEXT")
         if c.execute("SELECT COUNT(*) FROM legs").fetchone()[0] == 0:
             for l in SEED_LEGS:
                 c.execute("""INSERT INTO legs(name,location,checkin,checkout,guests,min_bedrooms,max_price_per_night)

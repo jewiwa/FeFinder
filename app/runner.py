@@ -1,5 +1,5 @@
 import logging, threading
-from . import db, dedupe, geo, availability, ai, places
+from . import db, dedupe, geo, availability, ai, places, nearby
 from .scrapers import SCRAPERS
 from .scrapers.base import Scraper
 
@@ -13,7 +13,25 @@ def run_all():
 
 def run_places():
     """Nur die Orte-Suche (Knopf auf /entdecken), auch wenn die Daten noch frisch sind."""
-    _locked(lambda: places.run(status, force=True))
+    def job():
+        places.run(status, force=True)
+        _rank()
+    _locked(job)
+
+def run_rank():
+    """Nur die KI-Bewertung der Orte rund um die Favoriten (Knopf auf /entdecken)."""
+    _locked(_rank)
+
+def _rank():
+    try:
+        tried, ok, err = nearby.run(status)
+    except Exception as e:
+        tried, ok, err = 0, 0, str(e)
+        log.warning("KI-Bewertung der Orte fehlgeschlagen: %s", e)
+    if tried or err:
+        with db.conn() as c:
+            c.execute("INSERT INTO runs(source,leg_id,found,new,error) VALUES(?,?,?,?,?)",
+                      ("Orte: KI-Bewertung", None, tried, ok, err))
 
 def _locked(job):
     """Ein Suchlauf zur Zeit: Laeuft schon einer (manuell oder geplant), passiert nichts."""
@@ -56,6 +74,7 @@ def _run():
         places.run(status)
     except Exception as e:
         log.exception("Orte-Suche fehlgeschlagen: %s", e)
+    _rank()
     _availability()
 
 def _dedupe():

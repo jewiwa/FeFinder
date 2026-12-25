@@ -16,8 +16,8 @@ log = logging.getLogger("places")
 HEADERS = geo.HEADERS
 
 CATEGORIES = {   # Schluessel -> (Name, Farbe); Reihenfolge = Reihenfolge der Filter
-    "natur": ("Natur", "#2E7D4F"), "baden": ("Baden", "#0E8FA8"), "wandern": ("Wandern", "#A8641A"),
-    "familie": ("Familie & Aktiv", "#C2408A"), "sehen": ("Sehenswert", "#7A4FB5"),
+    "natur": ("Natur", "#2E7D4F"), "baden": ("Baden", "#0E8FA8"), "wandern": ("Wandern", "#A8641A"), "kajak": ("Kajak & Kanu", "#2B5FB8"),
+    "familie": ("Freizeitparks & Aktiv", "#C2408A"), "sehen": ("Sehenswert", "#7A4FB5"),
     "stadt": ("Städte & Orte", "#B23A2E"), "essen": ("Essen", "#8A7A1F")}
 
 _client = httpx.Client(headers=HEADERS, timeout=70, follow_redirects=True)   # haelt Verbindungen offen (halbiert die Zeit)
@@ -231,7 +231,7 @@ def trails(region, ctx):
     for f in feats:
         p = f["properties"]
         typ = p.get("Typ_av_led") or ""
-        if not re.search("Vandringsled|Naturstig|Cykelled", typ) or not f.get("geometry"):
+        if not re.search("Vandringsled|Naturstig|Cykelled|Kanotled", typ) or not f.get("geometry"):
             continue
         km = (p.get("Längd_på_delsträcka_m") or 0) / 1000
         for nvr in re.findall(r"\b\d{7}\b", p.get("Skyddat_område_ID") or ""):
@@ -252,8 +252,9 @@ def trails(region, ctx):
         lon, lat = min(pts, key=lambda c: ((c[0] - mx) * .5) ** 2 + (c[1] - my) ** 2)[:2]
         name, typ, _, area, p, _ = max(parts, key=lambda x: x[2])
         text = next((x[4]["Beskrivning"] for x in parts if len(x[4].get("Beskrivning") or "") > 25), None)
-        yield dict(source="Naturvårdsverket Wege", external_id=f"{key}|{area_key}", name=name, category="wandern", lat=lat, lon=lon,
-                   kind="Naturlehrpfad" if "Naturstig" in typ else "Radweg" if "Vandringsled" not in typ else "Wanderweg",
+        canoe = "Kanotled" in typ
+        yield dict(source="Naturvårdsverket Wege", external_id=f"{key}|{area_key}", name=name, category="kajak" if canoe else "wandern",
+                   lat=lat, lon=lon, kind="Kanuroute" if canoe else "Naturlehrpfad" if "Naturstig" in typ else "Radweg" if "Vandringsled" not in typ else "Wanderweg",
                    text=text, lang="sv", url=None, data=dict(length_km=round(km, 1), area=area or None))
 
 # ---------------------------------------------------------------- Wikivoyage: Eintraege aus "Sehenswuerdigkeiten", "Aktivitaeten" …
@@ -401,7 +402,10 @@ def wikipedia(region, ctx):
 OSM_RULES = [   # (Schluessel, Wert-Muster, Kategorie, Bezeichnung)
     ("waterway", "waterfall", "natur", "Wasserfall"), ("natural", "beach", "baden", "Strand"),
     ("leisure", "bathing_place|swimming_area", "baden", "Badeplatz"), ("leisure", "water_park", "familie", "Freibad / Spaßbad"),
-    ("tourism", "theme_park", "familie", "Freizeitpark"), ("tourism", "zoo", "familie", "Zoo / Tierpark"),
+    ("tourism", "theme_park", "familie", "Freizeitpark"),
+    ("leisure", "high_ropes_course|adventure_park", "familie", "Kletterpark"), ("attraction", "summer_toboggan", "familie", "Sommerrodelbahn"),
+    ("canoe", "put_in", "kajak", "Einsetzstelle"), ("whitewater", "put_in", "kajak", "Einsetzstelle"),
+    ("leisure", "slipway", "kajak", "Slipanlage"), ("route", "canoe", "kajak", "Kanuroute"), ("tourism", "zoo", "familie", "Zoo / Tierpark"),
     ("tourism", "viewpoint", "natur", "Aussichtspunkt"), ("tourism", "museum", "sehen", "Museum"),
     ("tourism", "attraction", "sehen", "Sehenswürdigkeit"), ("natural", "cave_entrance", "natur", "Höhle"),
     ("historic", "castle|ruins|mine|archaeological_site", "sehen", "Historischer Ort"), ("route", "hiking|foot", "wandern", "Wanderweg")]
@@ -412,8 +416,9 @@ def osm(region, ctx):
     for k, v, _, _ in OSM_RULES:
         by_key[k].append(v)
     poi = "".join(f'nwr["{k}"~"^({"|".join(v)})$"]["name"]({box});' for k, v in by_key.items() if k != "route")
+    put_in = "".join(f'nwr["{k}"="{v}"]({box});' for k, v in (("canoe", "put_in"), ("whitewater", "put_in"), ("leisure", "slipway")))
     route = f'relation["route"~"^({"|".join(by_key["route"])})$"]["name"]({box});'
-    for body in (poi, route):
+    for body in (put_in, poi, route):   # kleinste Abfrage zuerst
         try:
             data = geo._post(f"[out:json][timeout:55];({body});out tags center qt;")
         except RuntimeError as e:
@@ -424,9 +429,9 @@ def osm_items(data):
     for el in data.get("elements", []):
         t, pos = el.get("tags") or {}, el.get("center") or el
         hit = next(((c, kd) for k, v, c, kd in OSM_RULES if re.fullmatch(v, t.get(k, ""))), None)
-        if not hit or "lat" not in pos or not t.get("name"):
+        if not hit or "lat" not in pos or t.get("access") in ("private", "no") or not (t.get("name") or hit[0] == "kajak"):
             continue
-        names = list(dict.fromkeys(t[k] for k in ("name:de", "name", "name:sv", "name:en", "alt_name") if t.get(k)))
+        names = list(dict.fromkeys(t[k] for k in ("name:de", "name", "name:sv", "name:en", "alt_name") if t.get(k))) or [hit[1]]
         wd = t.get("wikidata") if re.fullmatch(r"Q\d+", t.get("wikidata", "")) else None
         km = re.match(r"[\d.]+", (t.get("distance") or "").replace(",", "."))
         text = t.get("description:de") or t.get("description")
