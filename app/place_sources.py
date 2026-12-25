@@ -390,7 +390,7 @@ def wikipedia(region, ctx):
     for lang, titles in todo.items():
         for part in _chunks(titles, 20):
             for page in _wiki_pages(f"{lang}.wikipedia.org", part, prop="extracts", exintro="1", explaintext="1", exlimit="20"):
-                pl, text = titles.get(page["title"]), re.sub(r"\n{2,}", "\n", page.get("extract") or "").strip()
+                pl, text = titles.get(page["title"]), re.sub(r"\A(i\d+)+\s+", "", re.sub(r"\n{2,}", "\n", page.get("extract") or "").strip())   # "i3i6" = Rest der Infobox
                 if pl and text:
                     yield dict(source="Wikipedia", external_id=pl["wikidata"], wikidata=pl["wikidata"], name=pl["name"],
                                category=pl["category"], kind=pl["kind"], lat=pl["lat"], lon=pl["lon"], text=text[:2500], lang=lang,
