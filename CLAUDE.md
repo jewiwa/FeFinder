@@ -86,13 +86,14 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   Haus "vergeben" = bei diesem Portal nicht buchbar und bei keinem Duplikat frei (Hand: immer) → Favoriten
   unten, grau, Titel rot durchgestrichen, Stempel "Vergeben"; Preistabelle zeigt vergebene Portale rot.
   >= 75 % der bekannten Nachbarwochen (mind. 4) belegt → Tag "Fast ausgebucht". Live getestet Dez 2026.
-- Favoriten (`/liked`, `main.fav_groups`, gleiches Farbschema, Aufbau unveraendert): gruppiert nach Etappe, je Etappe eine Leaflet-Karte (`.favmap`) mit
-  nummerierten Pins; dieselbe Nummer steht als Kreis am Favoriten. Pin antippen = Popup (Bild, Preis, "Zum Favoriten"),
-  Nummer am Favoriten antippen = Pin auf der Karte zeigen. Vergebene Pins grau. Karte antippen = Vollbild.
-  Rangliste je Etappe: Spalte `place` (lueckenlos ab 1 je Etappe, NULL = ohne Platz), `POST /place/{id}` reiht ein und schiebt die
-  folgenden nach hinten (Zahl 1–100, zu gross = letzter Platz), `/place/{id}/clear` nimmt heraus. Reihenfolge der Liste
-  (`main.fav_rows`): Platzierte, ohne Platz, Vergebene. Vergebene behalten `place`, zaehlen aber nicht mit (`show_place`), so ist
-  die Pin-Nummer immer gleich dem Platz. Uebersicht "Unsere Rangliste" unter der Karte, platzierte Pins goldfarben.
+- Favoriten (`/liked`, `main.fav_groups`, gleiches Farbschema, Aufbau unveraendert): gruppiert nach Etappe, je Etappe eine Leaflet-Karte (`.favmap`).
+  Nummern gibt es nur fuer den Platz in der Rangliste (Pins und Schild am Favoriten): 1–3 gross in Gold/Silber/Bronze, weitere blau,
+  ohne Platz kleiner Punkt, vergeben grau. Pin antippen = Popup (Bild, Preis, "Zum Favoriten"), Schild am Favoriten = Pin zeigen. Karte antippen = Vollbild.
+  Rangliste je Etappe: Spalte `place` (lueckenlos ab 1 je Etappe, NULL = ohne Platz), `POST /place/{id}` mit `value` (1–100, zu gross =
+  letzter Platz) oder `move` = top/up/down/clear; das Haus wird eingereiht, die folgenden ruecken nach. Reihenfolge der Liste
+  (`main.fav_rows`): Platzierte, ohne Platz, Vergebene. Vergebene behalten `place`, zaehlen aber nicht mit (`show_place`).
+  Uebersicht "Unsere Rangliste" unter der Karte mit Pfeilen je Zeile; am Favoriten Zahlenfeld, Top/Hoch/Runter/✕. Nach dem Neuladen
+  scrollt `base.html` so, dass derselbe Knopf an derselben Stelle bleibt (`favAt` in sessionStorage).
   Je Favorit eine Galerie mit allen Bildern (`.gal.favgal`, gleiches Skript in `base.html` wie die Swipe-Karte): direkt wischen,
   antippen = Vollbild, mit Maus Pfeile. Roter Knopf "Löschen" (`.delform`) unter den Eckdaten, mit Rueckfrage → `rejected`;
   danach bleibt die Seite an derselben Stelle.

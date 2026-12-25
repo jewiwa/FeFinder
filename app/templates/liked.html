@@ -1,4 +1,6 @@
-{% extends "base.html" %}{% block c %}<h2>Favoriten</h2>
+{% extends "base.html" %}
+{% macro ic(d) %}<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{d}}"/></svg>{% endmacro %}
+{% block c %}<h2>Favoriten</h2>
 {% for g in groups %}<section class="leggroup">
 <h3>{{g.leg.name}} <span class="mut">· {{g.leg.checkin}} – {{g.leg.checkout}} · {{g.favs|length}} Favorit{{'en' if g.favs|length != 1}}</span></h3>
 {% if g.pins %}<div class="mapbox favmap" id="fm{{g.leg.id}}" data-pins='{{g.pins|tojson|forceescape}}'>
@@ -6,11 +8,14 @@
 {% if g.pins|length < g.favs|length %}<div class="mut">{{g.favs|length - g.pins|length}} ohne Standort, nicht auf der Karte.</div>{% endif %}{% endif %}
 {% set ranked = g.favs|selectattr('show_place')|list %}
 {% if ranked %}<div class="ranking"><h4>Unsere Rangliste</h4><ol>{% for r in ranked %}
-<li><a href="#l{{r.id}}"><b class="medal m{{r.show_place}}">{{r.show_place}}</b>{% if r.image %}<img src="{{r.image}}" alt="" loading="lazy">{% endif %}<span><strong>{{r.title}}</strong><small>{{r.source}} · {{r|price}}</small></span></a></li>{% endfor %}</ol></div>
-{% elif g.favs %}<p class="mut">Noch keine Rangliste: Gebt bei euren Favoriten einen Platz ein (1 = Lieblingshaus).</p>{% endif %}
+<li><a href="#l{{r.id}}"><b class="medal m{{r.show_place}}">{{r.show_place}}</b>{% if r.image %}<img src="{{r.image}}" alt="" loading="lazy">{% endif %}<span><strong>{{r.title}}</strong><small>{{r.source}} · {{r|price}}</small></span></a>
+<form method="post" action="/place/{{r.id}}" class="arrows" id="o{{r.id}}">
+<button name="move" value="up" aria-label="Einen Platz hoch" {{'disabled' if loop.first}}>{{ic('M12 19V5M5 12l7-7 7 7')}}</button>
+<button name="move" value="down" aria-label="Einen Platz runter" {{'disabled' if loop.last}}>{{ic('M12 5v14M5 12l7 7 7-7')}}</button></form></li>{% endfor %}</ol></div>
+{% elif g.favs %}<p class="mut">Noch keine Rangliste: Tippt bei eurem Lieblingshaus auf „Top“ oder gebt einen Platz ein.</p>{% endif %}
 {% for r in g.favs %}<div class="card fav{{' taken' if r.house_taken}}" id="l{{r.id}}" style="margin:12px 0">
 {% if r.house_taken %}<div class="gonestamp">Vergeben</div>{% endif %}
-<a class="pinno{{' gone' if r.house_taken}}{{' ranked' if r.show_place}}" href="#fm{{g.leg.id}}" data-map="fm{{g.leg.id}}" data-n="{{r.num}}" title="Auf der Karte zeigen">{{'Platz ' if r.show_place}}{{r.num}}</a>
+<a class="pinno{{' gone' if r.house_taken}}{{' m%d' % r.show_place if r.show_place}}" href="#fm{{g.leg.id}}" data-map="fm{{g.leg.id}}" data-id="{{r.id}}" title="Auf der Karte zeigen" aria-label="{{'Platz %d, auf' % r.show_place if r.show_place else 'Auf'}} der Karte zeigen">{% if r.show_place %}Platz {{r.show_place}}{% else %}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.5 7-11.5a7 7 0 0 0-14 0C5 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.300"/></svg>{% endif %}</a>
 {% if r.images %}<div class="gal favgal{{' one' if r.images|length == 1}}">
   <div class="strip">{% for src in r.images %}<img src="{{src}}" alt="Bild {{loop.index}}" draggable="false" loading="lazy">{% endfor %}</div>
   <button type="button" class="nav prev" aria-label="Vorheriges Bild">‹</button>
@@ -26,11 +31,15 @@
 <div class="favacts"><a class="btnlink" href="{{r.url}}" target="_blank" rel="noopener">Beim Anbieter</a>
 <form method="post" action="/swipe/{{r.id}}" class="delform"><input type="hidden" name="back" value="liked">
 <button class="n" name="verdict" value="rejected"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>Löschen</button></form></div>
-{% if not r.house_taken %}<form method="post" action="/place/{{r.id}}" class="placeform">
+{% if not r.house_taken %}<div class="placebox"><form method="post" action="/place/{{r.id}}" class="placeform">
 <label for="p{{r.id}}">{{'Platz' if r.show_place else 'Noch ohne Platz'}}</label>
 <input id="p{{r.id}}" name="value" type="number" inputmode="numeric" min="1" max="100" value="{{r.show_place or ''}}" placeholder="1–100" required>
-<button>{{'Ändern' if r.show_place else 'Einreihen'}}</button>
-{% if r.show_place %}<button class="x" formnovalidate formaction="/place/{{r.id}}/clear" aria-label="Aus der Rangliste nehmen" title="Aus der Rangliste nehmen">✕</button>{% endif %}</form>{% endif %}
+<button>{{'Ändern' if r.show_place else 'Einreihen'}}</button></form>
+<form method="post" action="/place/{{r.id}}" class="moves">
+<button name="move" value="top" {{'disabled' if r.show_place == 1}}>{{ic('M5 4h14M12 20V9M6 14l6-6 6 6')}}Top</button>
+<button name="move" value="up" {{'disabled' if r.show_place == 1}}>{{ic('M12 19V5M5 12l7-7 7 7')}}{{'Hoch' if r.show_place else 'Anfügen'}}</button>
+{% if r.show_place %}<button name="move" value="down" {{'disabled' if r.show_place == ranked|length}}>{{ic('M12 5v14M5 12l7 7 7-7')}}Runter</button>
+<button name="move" value="clear" class="x" aria-label="Aus der Rangliste nehmen" title="Aus der Rangliste nehmen">✕</button>{% endif %}</form></div>{% endif %}
 {% set item = r %}{% include "_prices.html" %}
 {% if r.ai and r.ai.kurz %}<p class="aibox">{{r.ai.kurz}}</p>{% endif %}
 {% if r.rv %}<details><summary>Bewertungen zusammengefasst</summary>{% include "_reviews.html" %}</details>{% endif %}

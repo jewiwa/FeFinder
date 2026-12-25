@@ -152,7 +152,7 @@ details{margin:12px 0}summary{cursor:pointer;color:var(--ac)}
 .mapbox .close{display:none;position:absolute;top:12px;right:12px;z-index:1000;width:40px;height:40px;padding:0;border-radius:50%;background:#000a;font-size:18px}
 .mapbox.full{position:fixed;inset:0;height:auto;margin:0;border-radius:0;z-index:20;cursor:auto}
 .mapbox.full .close{display:block}.mapbox.full .hint{display:none}
-/* Favoriten: Karte pro Etappe mit nummerierten Pins, gleiche Nummer am Favoriten */
+/* Favoriten: Karte pro Etappe, Pin-Nummer = Platz in der Rangliste */
 .leggroup{margin-bottom:28px}.leggroup h3{margin:18px 0 8px}
 .favmap{height:280px}.favmap .map{position:absolute;inset:0}
 .pin{width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#1F5F8B;border:2px solid #fff;
@@ -161,7 +161,12 @@ details{margin:12px 0}summary{cursor:pointer;color:var(--ac)}
 .pinno{position:absolute;top:10px;left:10px;z-index:3;min-width:34px;height:34px;padding:0 8px;border-radius:999px;
   background:#1F5F8B;color:#fff;border:2px solid #fff;box-shadow:0 1px 6px #0006;font:700 17px/30px Inter,system-ui,sans-serif;
   text-align:center;text-decoration:none}.pinno.gone{background:#999}
-.pin.ranked{background:#B8860B}.pinno.ranked{background:#8A6200;font-size:15px;padding:0 12px}
+/* Plaetze 1–3 in Gold/Silber/Bronze, Haeuser ohne Platz als kleiner Punkt */
+.pin.m1{background:#F2C94C}.pin.m2{background:#CBD3D8}.pin.m3{background:#DDA77B}
+.pin.m1,.pin.m2,.pin.m3{width:38px;height:38px;border-color:#14201B}.pin.m1 b,.pin.m2 b,.pin.m3 b{color:#14201B;font-size:17px}
+.pin.dot{width:18px;height:18px}
+.pinno svg{display:block;margin:6px 0}
+.pinno.m1{background:#F2C94C;color:#3A2A00}.pinno.m2{background:#CBD3D8;color:#1F2A30}.pinno.m3{background:#DDA77B;color:#3B1F08}
 .fav{scroll-margin-top:10px}
 .ranking{background:var(--card);border-radius:20px;padding:14px 16px;margin:12px 0;box-shadow:0 4px 18px #14201B14}
 .ranking h4{margin:0 0 6px;font:700 17px var(--head)}.ranking ol{list-style:none;margin:0;padding:0}
@@ -169,14 +174,23 @@ details{margin:12px 0}summary{cursor:pointer;color:var(--ac)}
 .ranking a{display:flex;align-items:center;gap:10px;padding:8px 0;color:var(--fg);text-decoration:none}
 .ranking img{flex:none;width:56px;height:42px;object-fit:cover;border-radius:8px}
 .ranking a>span{min-width:0;flex:1}.ranking strong,.ranking small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ranking strong{font-size:15px}.ranking small{color:var(--mut);font-size:13px}
+.ranking strong{font-size:14px;line-height:1.25;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.ranking small{color:var(--mut);font-size:13px}
 .medal{flex:none;min-width:30px;height:30px;padding:0 6px;border-radius:999px;background:var(--chip);color:var(--fg);font:700 15px/30px var(--head);text-align:center}
 .medal.m1{background:#F2C94C;color:#3A2A00}.medal.m2{background:#CBD3D8;color:#1F2A30}.medal.m3{background:#DDA77B;color:#3B1F08}
-.placeform{display:flex;align-items:center;gap:8px;margin:12px 0;padding:8px 8px 8px 14px;background:var(--infobg);border-radius:16px}
+.ranking li{display:flex;align-items:center;gap:6px}.ranking li>a{flex:1;min-width:0}
+.arrows{display:flex;gap:4px}.arrows button{width:44px;height:44px;padding:0;border-radius:50%;background:var(--chip);color:var(--ac);
+  display:flex;align-items:center;justify-content:center}
+.placebox{margin:12px 0;padding:8px;background:var(--infobg);border-radius:18px}
+.moves{display:flex;gap:6px;margin-top:8px}.moves button{flex:1;height:48px;padding:0 6px;font-size:15px;border-radius:14px;
+  background:var(--card);color:var(--ac);display:flex;align-items:center;justify-content:center;gap:5px}
+.moves .x{flex:0 0 44px;background:none;color:var(--mut)}
+.arrows button:disabled,.moves button:disabled{opacity:.35;cursor:default}
+.arrows button,.moves button{touch-action:manipulation}
+.placeform{display:flex;align-items:center;gap:8px;padding-left:6px}
 .placeform label{flex:1;margin:0;font-weight:600;font-size:15px}.placeform input{width:84px;height:44px;text-align:center}
 .placeform button{width:auto;height:44px;padding:0 16px;font-size:15px;background:var(--ac)}
 @media(prefers-color-scheme:dark){.placeform button{color:#121815}}
-.placeform .x{width:44px;padding:0;background:none;color:var(--mut)}
+.ranking li.flash{animation:rowflash 1.2s ease}@keyframes rowflash{0%,40%{background:var(--okbg)}}
 .fav.flash{animation:flash 1.6s ease}@keyframes flash{0%,40%{box-shadow:0 0 0 4px var(--ac)}100%{box-shadow:0 2px 12px #0002}}
 .pop{width:200px;font:14px Inter,system-ui,sans-serif}.pop img{width:100%;height:110px;object-fit:cover;border-radius:6px;display:block;margin-bottom:4px}
 .pop a{display:block;margin-top:4px}
@@ -221,6 +235,15 @@ window.galKey=e=>{if(!galOpen)return false;
 document.querySelectorAll('.delform').forEach(f=>f.addEventListener('submit',e=>{
   if(!confirm('Aus den Favoriten löschen? Das Haus wird nie wieder angezeigt.')){e.preventDefault();return}
   sessionStorage.setItem('favY',scrollY)}));
+// Platz geaendert: Seite laedt neu und scrollt so, dass derselbe Knopf unter dem Finger bleibt (mehrfach tippen moeglich)
+document.querySelectorAll('.placeform,.moves,.arrows').forEach(f=>f.addEventListener('submit',()=>{
+  const el=f.closest('.placebox')||f,id=f.id||f.closest('.fav').id;
+  sessionStorage.setItem('favAt',JSON.stringify({id,top:el.getBoundingClientRect().top}))}));
+if(location.pathname==='/liked'&&sessionStorage.getItem('favAt')){
+  const s=JSON.parse(sessionStorage.getItem('favAt')),box=document.getElementById(s.id);sessionStorage.removeItem('favAt');
+  const el=box&&(box.querySelector('.placebox')||box);
+  if(el){const hit=box.closest('li')||box;hit.classList.add('flash');
+    requestAnimationFrame(()=>scrollBy({top:el.getBoundingClientRect().top-s.top,behavior:'instant'}))}}
 if(location.pathname==='/liked'&&sessionStorage.getItem('favY')!==null){
   const y=+sessionStorage.getItem('favY');sessionStorage.removeItem('favY');
   requestAnimationFrame(()=>scrollTo({top:y,behavior:'instant'}))}
@@ -243,7 +266,7 @@ if(mb&&window.L){
   mb.addEventListener('click',e=>{if(!mapOpen())mapToggle()});
   mb.querySelector('.close').addEventListener('click',e=>{e.stopPropagation();mapToggle()});
 }
-// Favoriten: eine Karte je Etappe. Pin antippen = Vorschau mit Sprung zum Favoriten; Nummer am Favoriten = Pin zeigen.
+// Favoriten: eine Karte je Etappe. Pin antippen = Vorschau mit Sprung zum Favoriten; Schild am Favoriten = Pin zeigen.
 const favmaps={};
 document.querySelectorAll('.favmap').forEach(box=>{
   if(!window.L)return;
@@ -255,12 +278,13 @@ document.querySelectorAll('.favmap').forEach(box=>{
   const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   const markers={},bounds=L.latLngBounds([]);
   pins.forEach(p=>{
-    const icon=L.divIcon({className:'',html:`<div class="pin${p.taken?' gone':p.place?' ranked':''}"><b>${p.n}</b></div>`,iconSize:[28,28],iconAnchor:[14,30],popupAnchor:[0,-28]});
-    const m=L.marker([p.lat,p.lon],{icon,zIndexOffset:p.taken?0:p.place?2000:1000}).addTo(map);
-    m.bindPopup(`<div class="pop">${p.img?`<img src="${esc(p.img)}" alt="">`:''}<b>${p.place?'Platz ':''}${p.n}${p.place?':':'.'} ${esc(p.title)}</b><br>`+
+    const w=!p.n?18:p.n<=3?38:28;
+    const icon=L.divIcon({className:'',html:`<div class="pin${p.taken?' gone':''}${p.n?' m'+p.n:' dot'}"><b>${p.n||''}</b></div>`,iconSize:[w,w],iconAnchor:[w/2,w*1.1],popupAnchor:[0,-w]});
+    const m=L.marker([p.lat,p.lon],{icon,zIndexOffset:p.taken?0:p.n?5000-p.n*30:1000}).addTo(map);
+    m.bindPopup(`<div class="pop">${p.img?`<img src="${esc(p.img)}" alt="">`:''}<b>${p.n?`Platz ${p.n}: `:''}${esc(p.title)}</b><br>`+
       `<span>${esc(p.source)} · ${esc(p.price)}</span>${p.taken?'<br><b style="color:#c0392b">Vergeben</b>':''}`+
       `${p.exact?'':'<br><small>Standort ungefähr</small>'}<a href="#l${p.id}" data-goto="${p.id}">Zum Favoriten ↓</a></div>`);
-    markers[p.n]=m;bounds.extend([p.lat,p.lon]);
+    markers[p.id]=m;bounds.extend([p.lat,p.lon]);
   });
   const fit=()=>pins.length>1?map.fitBounds(bounds,{padding:[30,30],maxZoom:12}):map.setView(bounds.getCenter(),10);
   fit();
@@ -276,11 +300,11 @@ document.querySelectorAll('.favmap').forEach(box=>{
       const card=document.getElementById('l'+a.dataset.goto);
       setTimeout(()=>card.scrollIntoView({behavior:'smooth',block:'start'}),isOpen()?0:80);
       card.classList.remove('flash');void card.offsetWidth;card.classList.add('flash')}});
-  favmaps[box.id]={show:n=>{const m=markers[n];if(!m)return;box.scrollIntoView({behavior:'smooth',block:'center'});
+  favmaps[box.id]={show:id=>{const m=markers[id];if(!m)return;box.scrollIntoView({behavior:'smooth',block:'center'});
     map.setView(m.getLatLng(),Math.max(map.getZoom(),11));m.openPopup()},isOpen,close:()=>toggle(false)};
 });
 document.querySelectorAll('.pinno').forEach(a=>a.addEventListener('click',e=>{const f=favmaps[a.dataset.map];
-  if(f){e.preventDefault();f.show(+a.dataset.n)}}));
+  if(f){e.preventDefault();f.show(+a.dataset.id)}}));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')Object.values(favmaps).forEach(f=>f.isOpen()&&f.close())});
 const desc=document.getElementById('desc'),more=document.getElementById('more');
 if(desc&&desc.scrollHeight>desc.clientHeight+4){more.hidden=false;

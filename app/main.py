@@ -213,45 +213,40 @@ def liked(request: Request):
     return templates.TemplateResponse(request, "liked.html", dict(groups=fav_groups(legs, rows)))
 
 @app.post("/place/{lid}")
-def set_place(lid: int, value: str = Form("")):
-    """Platz in der Rangliste der Etappe setzen: Haus dort einreihen, die folgenden ruecken einen Platz nach hinten.
-    Leer = aus der Rangliste nehmen. Zu grosse Zahlen landen auf dem letzten Platz."""
+def set_place(lid: int, value: str = Form(""), move: str = Form("")):
+    """Rangliste der Etappe aendern: value = Platz 1–100 (zu gross = letzter Platz) oder
+    move = top/up/down/clear. Das Haus wird eingereiht, die folgenden ruecken nach. "up" ohne Platz = hinten anstellen."""
     value = value.strip()
-    if value and not (value.isascii() and value.isdigit() and 1 <= int(value) <= 100):
+    if not move and not (value.isascii() and value.isdigit() and 1 <= int(value) <= 100):
         return JSONResponse({"error": "Platz muss zwischen 1 und 100 liegen"}, 400)
+    if move not in ("", "top", "up", "down", "clear"):
+        return JSONResponse({"error": "bad move"}, 400)
     with db.conn() as c:
         rows = fav_rows(c)
         me = next((r for r in rows if r["id"] == lid), None)
         if me:
             order = sorted((r for r in rows if r["leg_id"] == me["leg_id"] and r["place"] and r is not me),
                            key=lambda r: r["place"])
-            if value:
-                # Zahl = sichtbarer Platz; Vergebene behalten ihren Platz im Hintergrund und werden uebersprungen
-                free = [i for i, r in enumerate(order) if not r["house_taken"]]
-                n = int(value) - 1
+            # Zahl = sichtbarer Platz; Vergebene behalten ihren Platz im Hintergrund und werden uebersprungen
+            free = [i for i, r in enumerate(order) if not r["house_taken"]]
+            cur = me["show_place"] or len(free) + 2   # ohne Platz: "up" stellt hinten an
+            target = {"top": 1, "up": cur - 1, "down": cur + 1}.get(move) or int(value or 1)
+            if move != "clear":
+                n = max(target, 1) - 1
                 order.insert(free[n] if n < len(free) else len(order), me)
             c.execute("UPDATE listings SET place=NULL WHERE leg_id=?", (me["leg_id"],))
             c.executemany("UPDATE listings SET place=? WHERE id=?", [(i, r["id"]) for i, r in enumerate(order, 1)])
-    return RedirectResponse(f"/liked#l{lid}", 303)
-
-@app.post("/place/{lid}/clear")
-def clear_place(lid: int):
-    return set_place(lid, "")
+    return RedirectResponse("/liked", 303)
 
 def fav_groups(legs, rows):
-    """Favoriten je Etappe, durchnummeriert ab 1 (gleiche Nummer auf Karte und Pin).
-    Mit Rangliste ist die Nummer zugleich der Platz, weil die Platzierten vorne stehen.
-    pins: Daten fuer die Etappen-Karte, nur Haeuser mit Koordinaten."""
+    """Favoriten je Etappe. pins: Daten fuer die Etappen-Karte, nur Haeuser mit Koordinaten.
+    Eine Nummer (n) haben nur platzierte Haeuser, sie ist der Platz in der Rangliste."""
     groups = []
     for leg in legs:
         items = [r for r in rows if r["leg_id"] == leg["id"]]
-        pins = []
-        for i, r in enumerate(items, 1):
-            r["num"] = i
-            if r.get("lat") and r.get("lon"):
-                pins.append(dict(n=i, id=r["id"], lat=r["lat"], lon=r["lon"], title=r["title"], img=r.get("image"),
-                                 price=price_text(r), source=r["source"], taken=bool(r["house_taken"]), place=r["show_place"],
-                                 exact=bool(r.get("exact_location"))))
+        pins = [dict(n=r["show_place"], id=r["id"], lat=r["lat"], lon=r["lon"], title=r["title"], img=r.get("image"),
+                     price=price_text(r), source=r["source"], taken=bool(r["house_taken"]),
+                     exact=bool(r.get("exact_location"))) for r in items if r.get("lat") and r.get("lon")]
         groups.append(dict(leg=leg, favs=items, pins=pins))
     return groups
 
