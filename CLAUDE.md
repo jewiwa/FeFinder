@@ -89,6 +89,10 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
 - Favoriten (`/liked`, `main.fav_groups`, gleiches Farbschema, Aufbau unveraendert): gruppiert nach Etappe, je Etappe eine Leaflet-Karte (`.favmap`) mit
   nummerierten Pins; dieselbe Nummer steht als Kreis am Favoriten. Pin antippen = Popup (Bild, Preis, "Zum Favoriten"),
   Nummer am Favoriten antippen = Pin auf der Karte zeigen. Vergebene Pins grau. Karte antippen = Vollbild.
+  Rangliste je Etappe: Spalte `place` (lueckenlos ab 1 je Etappe, NULL = ohne Platz), `POST /place/{id}` reiht ein und schiebt die
+  folgenden nach hinten (Zahl 1–100, zu gross = letzter Platz), `/place/{id}/clear` nimmt heraus. Reihenfolge der Liste
+  (`main.fav_rows`): Platzierte, ohne Platz, Vergebene. Vergebene behalten `place`, zaehlen aber nicht mit (`show_place`), so ist
+  die Pin-Nummer immer gleich dem Platz. Uebersicht "Unsere Rangliste" unter der Karte, platzierte Pins goldfarben.
   Je Favorit eine Galerie mit allen Bildern (`.gal.favgal`, gleiches Skript in `base.html` wie die Swipe-Karte): direkt wischen,
   antippen = Vollbild, mit Maus Pfeile. Roter Knopf "Löschen" (`.delform`) unter den Eckdaten, mit Rueckfrage → `rejected`;
   danach bleibt die Seite an derselben Stelle.

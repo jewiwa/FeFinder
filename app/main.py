@@ -103,7 +103,7 @@ def index(request: Request, leg: int | None = None):
 def alternatives(c, lid):
     """Dasselbe Haus bei anderen Portalen (fuer Preisvergleich und Links)."""
     return [dict(r) for r in c.execute(
-        "SELECT id,source,url,price_total,currency,avail,taken,details FROM listings WHERE dup_of=? ORDER BY price_total", (lid,))]
+        "SELECT id,source,url,price_total,currency,avail,taken,place,details FROM listings WHERE dup_of=? ORDER BY price_total", (lid,))]
 
 def avail_tags(item, others):
     """Vergeben/fast ausgebucht. Das Haus gilt als vergeben, wenn es bei diesem Portal nicht mehr buchbar ist
@@ -184,22 +184,63 @@ def swipe(lid: int, verdict: str = Form(...), back: str = Form("")):
         return RedirectResponse("/liked", 303)
     return RedirectResponse(f"/?leg={row['leg_id']}", 303)
 
+def fav_rows(c):
+    """Alle Favoriten fuer die Anzeige, in Listenreihenfolge: Rangliste, dann ohne Platz, Vergebene zuletzt.
+    r["place"] = gespeicherter Platz, r["show_place"] = angezeigter Platz (1..n ohne Luecken, Vergebene zaehlen nicht)."""
+    ctx = {}
+    rows = [enrich(r, *ctx.setdefault(r["leg_id"], leg_context(c, r["leg_id"]))) for r in c.execute(
+        "SELECT l.*, g.name leg_name FROM listings l JOIN legs g ON g.id=l.leg_id "
+        "LEFT JOIN listings m ON m.id=l.dup_of "
+        "WHERE l.status='liked' AND (l.dup_of IS NULL OR m.status IS NOT 'liked') ORDER BY g.checkin")]
+    for r in rows:
+        others = alternatives(c, r["id"])
+        price_compare(r, others, ctx[r["leg_id"]][0])
+        # Wird ein Favorit spaeter als Duplikat eines anderen erkannt, bleibt der bessere Platz erhalten
+        r["place"] = min((x["place"] for x in [r, *others] if x["place"]), default=None)
+    rows.sort(key=lambda r: (r["house_taken"], r["place"] is None, r["place"] or 0))
+    count = {}
+    for r in rows:
+        r["show_place"] = None
+        if r["place"] and not r["house_taken"]:
+            r["show_place"] = count[r["leg_id"]] = count.get(r["leg_id"], 0) + 1
+    return rows
+
 @app.get("/liked")
 def liked(request: Request):
     with db.conn() as c:
-        ctx = {}
-        rows = [enrich(r, *ctx.setdefault(r["leg_id"], leg_context(c, r["leg_id"]))) for r in c.execute(
-            "SELECT l.*, g.name leg_name FROM listings l JOIN legs g ON g.id=l.leg_id "
-            "LEFT JOIN listings m ON m.id=l.dup_of "
-            "WHERE l.status='liked' AND (l.dup_of IS NULL OR m.status IS NOT 'liked') ORDER BY g.checkin")]
-        for r in rows:
-            price_compare(r, alternatives(c, r["id"]), ctx[r["leg_id"]][0])
+        rows = fav_rows(c)
         legs = [dict(r) for r in c.execute("SELECT * FROM legs ORDER BY checkin")]
-    rows.sort(key=lambda r: r["house_taken"])   # Vergebene nach unten, sonst Reihenfolge wie bisher
     return templates.TemplateResponse(request, "liked.html", dict(groups=fav_groups(legs, rows)))
+
+@app.post("/place/{lid}")
+def set_place(lid: int, value: str = Form("")):
+    """Platz in der Rangliste der Etappe setzen: Haus dort einreihen, die folgenden ruecken einen Platz nach hinten.
+    Leer = aus der Rangliste nehmen. Zu grosse Zahlen landen auf dem letzten Platz."""
+    value = value.strip()
+    if value and not (value.isascii() and value.isdigit() and 1 <= int(value) <= 100):
+        return JSONResponse({"error": "Platz muss zwischen 1 und 100 liegen"}, 400)
+    with db.conn() as c:
+        rows = fav_rows(c)
+        me = next((r for r in rows if r["id"] == lid), None)
+        if me:
+            order = sorted((r for r in rows if r["leg_id"] == me["leg_id"] and r["place"] and r is not me),
+                           key=lambda r: r["place"])
+            if value:
+                # Zahl = sichtbarer Platz; Vergebene behalten ihren Platz im Hintergrund und werden uebersprungen
+                free = [i for i, r in enumerate(order) if not r["house_taken"]]
+                n = int(value) - 1
+                order.insert(free[n] if n < len(free) else len(order), me)
+            c.execute("UPDATE listings SET place=NULL WHERE leg_id=?", (me["leg_id"],))
+            c.executemany("UPDATE listings SET place=? WHERE id=?", [(i, r["id"]) for i, r in enumerate(order, 1)])
+    return RedirectResponse(f"/liked#l{lid}", 303)
+
+@app.post("/place/{lid}/clear")
+def clear_place(lid: int):
+    return set_place(lid, "")
 
 def fav_groups(legs, rows):
     """Favoriten je Etappe, durchnummeriert ab 1 (gleiche Nummer auf Karte und Pin).
+    Mit Rangliste ist die Nummer zugleich der Platz, weil die Platzierten vorne stehen.
     pins: Daten fuer die Etappen-Karte, nur Haeuser mit Koordinaten."""
     groups = []
     for leg in legs:
@@ -209,7 +250,7 @@ def fav_groups(legs, rows):
             r["num"] = i
             if r.get("lat") and r.get("lon"):
                 pins.append(dict(n=i, id=r["id"], lat=r["lat"], lon=r["lon"], title=r["title"], img=r.get("image"),
-                                 price=price_text(r), source=r["source"], taken=bool(r["house_taken"]),
+                                 price=price_text(r), source=r["source"], taken=bool(r["house_taken"]), place=r["show_place"],
                                  exact=bool(r.get("exact_location"))))
         groups.append(dict(leg=leg, favs=items, pins=pins))
     return groups

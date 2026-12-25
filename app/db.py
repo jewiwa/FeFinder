@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS listings (
   geo TEXT,                    -- JSON: naechstes Gewaesser/Supermarkt aus OpenStreetMap (geo.py)
   avail TEXT,                  -- JSON: Verfuegbarkeit der Favoriten (availability.py)
   taken INTEGER,               -- Hand-Korrektur "vergeben": 1 ja, 0 nein, NULL = automatisch
+  place INTEGER,               -- Platz in der Rangliste der Etappe (nur Favoriten), NULL = noch keiner
   ai TEXT,                     -- JSON: optionale KI-Auswertung (ai.py)
   first_seen TEXT DEFAULT CURRENT_TIMESTAMP,
   last_seen TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -75,7 +76,8 @@ MIGRATIONS = {"images": "ALTER TABLE listings ADD COLUMN images TEXT",
               "geo": "ALTER TABLE listings ADD COLUMN geo TEXT",
               "avail": "ALTER TABLE listings ADD COLUMN avail TEXT",
               "taken": "ALTER TABLE listings ADD COLUMN taken INTEGER",
-              "ai": "ALTER TABLE listings ADD COLUMN ai TEXT"}
+              "ai": "ALTER TABLE listings ADD COLUMN ai TEXT",
+              "place": "ALTER TABLE listings ADD COLUMN place INTEGER"}
 
 def init():
     with conn() as c:

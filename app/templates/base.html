@@ -161,6 +161,22 @@ details{margin:12px 0}summary{cursor:pointer;color:var(--ac)}
 .pinno{position:absolute;top:10px;left:10px;z-index:3;min-width:34px;height:34px;padding:0 8px;border-radius:999px;
   background:#1F5F8B;color:#fff;border:2px solid #fff;box-shadow:0 1px 6px #0006;font:700 17px/30px Inter,system-ui,sans-serif;
   text-align:center;text-decoration:none}.pinno.gone{background:#999}
+.pin.ranked{background:#B8860B}.pinno.ranked{background:#8A6200;font-size:15px;padding:0 12px}
+.fav{scroll-margin-top:10px}
+.ranking{background:var(--card);border-radius:20px;padding:14px 16px;margin:12px 0;box-shadow:0 4px 18px #14201B14}
+.ranking h4{margin:0 0 6px;font:700 17px var(--head)}.ranking ol{list-style:none;margin:0;padding:0}
+.ranking li+li{border-top:1px solid var(--line)}
+.ranking a{display:flex;align-items:center;gap:10px;padding:8px 0;color:var(--fg);text-decoration:none}
+.ranking img{flex:none;width:56px;height:42px;object-fit:cover;border-radius:8px}
+.ranking a>span{min-width:0;flex:1}.ranking strong,.ranking small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ranking strong{font-size:15px}.ranking small{color:var(--mut);font-size:13px}
+.medal{flex:none;min-width:30px;height:30px;padding:0 6px;border-radius:999px;background:var(--chip);color:var(--fg);font:700 15px/30px var(--head);text-align:center}
+.medal.m1{background:#F2C94C;color:#3A2A00}.medal.m2{background:#CBD3D8;color:#1F2A30}.medal.m3{background:#DDA77B;color:#3B1F08}
+.placeform{display:flex;align-items:center;gap:8px;margin:12px 0;padding:8px 8px 8px 14px;background:var(--infobg);border-radius:16px}
+.placeform label{flex:1;margin:0;font-weight:600;font-size:15px}.placeform input{width:84px;height:44px;text-align:center}
+.placeform button{width:auto;height:44px;padding:0 16px;font-size:15px;background:var(--ac)}
+@media(prefers-color-scheme:dark){.placeform button{color:#121815}}
+.placeform .x{width:44px;padding:0;background:none;color:var(--mut)}
 .fav.flash{animation:flash 1.6s ease}@keyframes flash{0%,40%{box-shadow:0 0 0 4px var(--ac)}100%{box-shadow:0 2px 12px #0002}}
 .pop{width:200px;font:14px Inter,system-ui,sans-serif}.pop img{width:100%;height:110px;object-fit:cover;border-radius:6px;display:block;margin-bottom:4px}
 .pop a{display:block;margin-top:4px}
@@ -239,9 +255,9 @@ document.querySelectorAll('.favmap').forEach(box=>{
   const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   const markers={},bounds=L.latLngBounds([]);
   pins.forEach(p=>{
-    const icon=L.divIcon({className:'',html:`<div class="pin${p.taken?' gone':''}"><b>${p.n}</b></div>`,iconSize:[28,28],iconAnchor:[14,30],popupAnchor:[0,-28]});
-    const m=L.marker([p.lat,p.lon],{icon,zIndexOffset:p.taken?0:1000}).addTo(map);
-    m.bindPopup(`<div class="pop">${p.img?`<img src="${esc(p.img)}" alt="">`:''}<b>${p.n}. ${esc(p.title)}</b><br>`+
+    const icon=L.divIcon({className:'',html:`<div class="pin${p.taken?' gone':p.place?' ranked':''}"><b>${p.n}</b></div>`,iconSize:[28,28],iconAnchor:[14,30],popupAnchor:[0,-28]});
+    const m=L.marker([p.lat,p.lon],{icon,zIndexOffset:p.taken?0:p.place?2000:1000}).addTo(map);
+    m.bindPopup(`<div class="pop">${p.img?`<img src="${esc(p.img)}" alt="">`:''}<b>${p.place?'Platz ':''}${p.n}${p.place?':':'.'} ${esc(p.title)}</b><br>`+
       `<span>${esc(p.source)} · ${esc(p.price)}</span>${p.taken?'<br><b style="color:#c0392b">Vergeben</b>':''}`+
       `${p.exact?'':'<br><small>Standort ungefähr</small>'}<a href="#l${p.id}" data-goto="${p.id}">Zum Favoriten ↓</a></div>`);
     markers[p.n]=m;bounds.extend([p.lat,p.lon]);
