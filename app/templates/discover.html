@@ -62,6 +62,9 @@ main{max-width:1100px}
 {% endif %}
 {% if not scan.running %}<form method="post" action="/places/scan" style="margin:18px 0"><input type="hidden" name="leg" value="{{cur.id}}">
 <button style="background:var(--ac)">{{'Orte neu suchen' if places else 'Jetzt Orte suchen'}}</button></form>{% endif %}
+{% if not scan.running and ai_on %}<form method="post" action="/places/research" style="margin:10px 0"><input type="hidden" name="leg" value="{{cur.id}}">
+<button style="background:var(--mut)">Im Netz recherchieren</button></form>{% endif %}
+<p><a href="/reisefuehrer">Reiseführer (PDF) hochladen →</a></p>
 <p class="mut">Daten: OpenStreetMap (ODbL), Wikidata, Wikipedia und Wikivoyage (CC BY-SA), Naturvårdsverket. Aktualisierung alle 30 Tage.</p></div>
 <div class="psheet" id="psheet" role="dialog" aria-labelledby="ptitle" hidden></div>
 {% endif %}{% endblock %}

@@ -106,7 +106,7 @@ def score(p, sources):
     d = p["data"]
     s = min(12 * math.log2(1 + (d.get("links") or 0)), 25 if p["category"] == "stadt" else 55)
     voices = {x.split(" ")[0] for x in sources} - {"Wikidata", "Wikipedia"}   # beides steckt schon in links
-    s += 15 * ("Wikivoyage" in voices) + 8 * max(len(voices) - 1, 0) + (8 if p["image"] else 0)
+    s += 15 * ("Wikivoyage" in voices) + 20 * ("Reiseführer:" in voices) + 12 * ("Web" in voices) + 8 * max(len(voices) - 1, 0) + (8 if p["image"] else 0)
     s += BONUS.get(p["category"], 0) + KIND_BONUS.get(p["kind"], 0)
     s += min(4 * math.log10(1 + (d.get("area_ha") or 0)), 16)
     s += min(3 * math.log2(1 + (d.get("length_km") or d.get("trail_km") or 0)), 15)
@@ -199,7 +199,7 @@ def pins(c, bbox):
                                "ORDER BY status='wish' DESC, score DESC", (s, n, w, e))]
 
 LANG_RANK = {"de": 0, "en": 1, "sv": 2}
-SOURCE_RANK = {"Wikipedia": 0, "Wikivoyage": 1, "Naturvårdsverket": 2, "Naturvårdsverket Wege": 3, "OpenStreetMap": 4, "Wikidata": 5}
+SOURCE_RANK = {"Web": 1, "Wikipedia": 0, "Wikivoyage": 1, "Naturvårdsverket": 2, "Naturvårdsverket Wege": 3, "OpenStreetMap": 4, "Wikidata": 5}
 
 def detail(c, pid):
     """Ein Ort mit allen Quellen; Texte: deutsch vor englisch vor schwedisch, Wikidata-Kurztext nur, wenn sonst nichts da ist."""
@@ -208,9 +208,9 @@ def detail(c, pid):
         return None
     p = Store._unpack(r)
     src = [dict(x) for x in c.execute("SELECT source,url,text,lang FROM place_sources WHERE place_id=?", (pid,))]
-    src.sort(key=lambda x: (SOURCE_RANK.get(x["source"], 9), LANG_RANK.get(x["lang"], 3)))
+    src.sort(key=lambda x: (SOURCE_RANK.get(x["source"], -1 if x["source"].startswith("Reiseführer:") else 9), LANG_RANK.get(x["lang"], 3)))
     texts = [x for x in src if x["text"] and x["source"] != "Wikidata"]
-    texts.sort(key=lambda x: LANG_RANK.get(x["lang"], 3))
+    texts.sort(key=lambda x: (not x["source"].startswith("Reiseführer:"), LANG_RANK.get(x["lang"], 3)))
     d, facts = p["data"], []
     rating = json.loads(p.get("ai") or "null")
     num = lambda v: f"{v:,.0f}".replace(",", ".") if v >= 10 else f"{v:.1f}".replace(".", ",")

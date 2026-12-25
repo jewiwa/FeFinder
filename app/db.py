@@ -69,6 +69,20 @@ CREATE TABLE IF NOT EXISTS place_sources (   -- was eine Quelle ueber einen Ort 
   UNIQUE(source, external_id)
 );
 CREATE INDEX IF NOT EXISTS place_sources_place ON place_sources(place_id);
+CREATE TABLE IF NOT EXISTS research_pages (   -- schon ausgewertete Webseiten (research.py)
+  url TEXT PRIMARY KEY, found INTEGER, at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS guides (           -- hochgeladene Reisefuehrer (guides.py)
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL, pages INTEGER, parts INTEGER, done INTEGER DEFAULT 0, note TEXT,
+  uploaded TEXT DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS guide_unclear (    -- Orte aus PDFs ohne sichere Koordinate
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  guide_id INTEGER NOT NULL REFERENCES guides(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, town TEXT, category TEXT, text TEXT,
+  UNIQUE(guide_id, name)
+);
 CREATE TABLE IF NOT EXISTS runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   started TEXT DEFAULT CURRENT_TIMESTAMP,

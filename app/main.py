@@ -1,13 +1,13 @@
 import os, json
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
-from fastapi import FastAPI, Request, Form
+from fastapi import FastAPI, Request, Form, File, UploadFile
 from fastapi.responses import RedirectResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from apscheduler.schedulers.background import BackgroundScheduler
 from datetime import date
-from . import db, runner, tags, availability, reviews, ai, places, nearby
+from . import db, runner, tags, availability, reviews, ai, places, nearby, research, guides
 from .scrapers.stugknuten import StugknutenScraper
 
 HOURS = int(os.environ.get("SCAN_INTERVAL_HOURS", "84"))
@@ -85,20 +85,27 @@ app = FastAPI(lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=os.path.join(os.path.dirname(__file__), "static")), name="static")
 
 @app.get("/")
-def index(request: Request, leg: int | None = None):
+def index(request: Request, leg: int | None = None, sort: str = ""):
     with db.conn() as c:
         legs = [dict(r) for r in c.execute("SELECT * FROM legs ORDER BY checkin")]
         cur = leg or (legs[0]["id"] if legs else None)
         # Duplikate (dup_of gesetzt) erscheinen nicht einzeln, sondern als "Auch bei" am Haupt-Listing
-        nxt = c.execute("SELECT * FROM listings WHERE leg_id=? AND status='new' AND dup_of IS NULL "
-                        "ORDER BY rating DESC LIMIT 1", (cur,)).fetchone() if cur else None
+        count = nearby.highlights(c)
+        rows = c.execute("SELECT * FROM listings WHERE leg_id=? AND status='new' AND dup_of IS NULL "
+                         "ORDER BY rating DESC", (cur,)).fetchall() if cur else []
+        if sort == "umgebung":
+            rows = sorted(rows, key=lambda r: -count(r["lat"], r["lon"]))   # bei Gleichstand bleibt die Bewertung
+        nxt = rows[0] if rows else None
         left = c.execute("SELECT COUNT(*) n FROM listings WHERE leg_id=? AND status='new' AND dup_of IS NULL",
                          (cur,)).fetchone()["n"] if cur else 0
         leg_row, cut = leg_context(c, cur) if cur else (None, None)
         item = enrich(nxt, leg_row, cut)
         if item:
             price_compare(item, alternatives(c, item["id"]), leg_row)
-    return templates.TemplateResponse(request, "swipe.html", dict(legs=legs, cur=cur, item=item, left=left))
+            n = count(item.get("lat"), item.get("lon"))
+            if n:
+                item["tags"].insert(0, (f"{n} Highlight{'s' if n != 1 else ''} bis 30 km", "good"))
+    return templates.TemplateResponse(request, "swipe.html", dict(sort=sort, legs=legs, cur=cur, item=item, left=left))
 
 def alternatives(c, lid):
     """Dasselbe Haus bei anderen Portalen (fuer Preisvergleich und Links)."""
@@ -170,7 +177,7 @@ def price_compare(item, others, leg):
                             (item["deal"], "good"))
 
 @app.post("/swipe/{lid}")
-def swipe(lid: int, verdict: str = Form(...), back: str = Form("")):
+def swipe(lid: int, verdict: str = Form(...), back: str = Form(""), sort: str = Form("")):
     if verdict not in ("liked", "rejected"):
         return JSONResponse({"error": "bad verdict"}, 400)
     with db.conn() as c:
@@ -182,7 +189,7 @@ def swipe(lid: int, verdict: str = Form(...), back: str = Form("")):
             c.execute("UPDATE listings SET status='rejected' WHERE dup_of=? AND status='liked'", (lid,))
     if back == "liked":
         return RedirectResponse("/liked", 303)
-    return RedirectResponse(f"/?leg={row['leg_id']}", 303)
+    return RedirectResponse(f"/?leg={row['leg_id']}" + ("&sort=umgebung" if sort == "umgebung" else ""), 303)
 
 def fav_rows(c):
     """Alle Favoriten fuer die Anzeige, in Listenreihenfolge: Rangliste, dann ohne Platz, Vergebene zuletzt.
@@ -209,6 +216,9 @@ def fav_rows(c):
 def liked(request: Request):
     with db.conn() as c:
         rows = fav_rows(c)
+        count = nearby.highlights(c)
+        for r in rows:
+            r["highlights"] = count(r.get("lat"), r.get("lon"))
         legs = [dict(r) for r in c.execute("SELECT * FROM legs ORDER BY checkin")]
     return templates.TemplateResponse(request, "liked.html", dict(groups=fav_groups(legs, rows)))
 
@@ -293,6 +303,55 @@ def rate_place(pid: int, status: str = Form(...)):
         ok = c.execute("UPDATE places SET status=? WHERE id=?", (status, pid)).rowcount
     return dict(ok=True) if ok else JSONResponse(dict(error="unbekannt"), 404)
 
+@app.post("/places/research")
+def research_now(leg: int | None = Form(None)):
+    if not runner.status["running"]:
+        runner.status.update(running=True, step="startet")
+        sched.add_job(runner.run_research, id="research", replace_existing=True, misfire_grace_time=None)
+    return RedirectResponse(f"/entdecken?leg={leg}" if leg else "/entdecken", 303)
+
+def guides_page(request, msg=None):
+    with db.conn() as c:
+        items = guides.listing(c)
+    return templates.TemplateResponse(request, "guides.html", dict(guides=items, scan=runner.status, msg=msg))
+
+def start_guide(gid):
+    runner.status.update(running=True, step="startet")
+    sched.add_job(runner.run_guide, args=[gid], id=f"guide{gid}", replace_existing=True, misfire_grace_time=None)
+
+@app.get("/reisefuehrer")
+def guides_list(request: Request):
+    return guides_page(request)
+
+@app.post("/reisefuehrer")
+def upload_guide(request: Request, file: UploadFile = File(...), name: str = Form("")):
+    try:
+        gid = guides.add(name.strip() or os.path.splitext(file.filename or "")[0], file.file)
+    except ValueError as e:
+        return guides_page(request, str(e))
+    start_guide(gid)
+    return RedirectResponse("/reisefuehrer", 303)
+
+@app.post("/reisefuehrer/{gid}/run")
+def run_guide(gid: int):
+    start_guide(gid)
+    return RedirectResponse("/reisefuehrer", 303)
+
+@app.post("/reisefuehrer/{gid}/delete")
+def delete_guide(request: Request, gid: int):
+    if runner.status["running"]:
+        return guides_page(request, "Bitte warten, bis der laufende Vorgang fertig ist.")
+    guides.remove(gid)
+    return RedirectResponse("/reisefuehrer", 303)
+
+@app.post("/reisefuehrer/unklar/{uid}")
+def unclear_place(uid: int, lat: float | None = Form(None), lon: float | None = Form(None), drop: str = Form("")):
+    if drop:
+        guides.drop(uid)
+    elif lat is not None and lon is not None and 54 < lat < 70 and 4 < lon < 32:
+        guides.assign(uid, lat, lon)
+    return RedirectResponse("/reisefuehrer", 303)
+
 @app.post("/places/rank")
 def rank_places(leg: int | None = Form(None)):
     if not runner.status["running"]:
@@ -357,7 +416,8 @@ def settings_page(request, **extra):
         n_ai = c.execute("SELECT COUNT(*) FROM listings WHERE ai IS NOT NULL").fetchone()[0]
     stored = db.get_settings("ai.")
     return templates.TemplateResponse(request, "settings.html", dict(
-        cfg=cfg, profile=nearby.profile(), enabled=ai.enabled(cfg), n_ai=n_ai, key_stored=bool(cfg["api_key"]),
+        cfg=cfg, profile=nearby.profile(), research=research.config(),
+        pdf_models=db.get_settings("ai.pdf_models").get("ai.pdf_models", ""), enabled=ai.enabled(cfg), n_ai=n_ai, key_stored=bool(cfg["api_key"]),
         from_env={k: not stored.get("ai." + k) and bool(os.environ.get(e))
                   for k, e in (("base_url", "AI_BASE_URL"), ("api_key", "AI_API_KEY"), ("models", "AI_MODEL"))},
         **extra))
@@ -394,6 +454,20 @@ def save_profile(request: Request, profile: str = Form("")):
     """Wer faehrt mit, was macht ihr gern – Grundlage der KI-Bewertung der Orte."""
     db.set_settings({"profil.text": profile.strip()[:1000]})
     return settings_page(request, msg="Profil gespeichert. Die Orte werden beim nächsten Suchlauf neu bewertet.")
+
+@app.post("/settings/research")
+def save_research(request: Request, on: str = Form(""), provider: str = Form(""), max_searches: str = Form("20"),
+                  pdf_models: str = Form(""), action: str = Form("save")):
+    """Web-Recherche (an/aus, Suchanbieter in OmniRoute) und eigenes Modell fuer Reisefuehrer."""
+    db.set_settings({"research.on": "1" if on else "", "research.provider": provider.strip()[:60],
+                     "research.max_searches": max_searches.strip() or "20",
+                     "ai.pdf_models": "\n".join(m.strip() for m in pdf_models.splitlines() if m.strip())})
+    if action == "test":
+        try:
+            return settings_page(request, msg="Websuche: " + research.test())
+        except Exception as e:
+            return settings_page(request, msg=f"Websuche fehlgeschlagen: {e}")
+    return settings_page(request, msg="Gespeichert.")
 
 @app.post("/settings/reset-ai")
 def reset_ai(request: Request):

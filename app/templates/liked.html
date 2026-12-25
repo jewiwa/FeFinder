@@ -25,7 +25,7 @@
 </div>{% endif %}
 <div class="b"><b class="ttl">{{r.title}}</b>
 <div class="mut">{{r.source}} · {{r|price}}</div>
-<a href="/entdecken?leg={{r.leg_id}}#fav{{r.id}}">Aktivitäten in der Nähe →</a>
+<a href="/entdecken?leg={{r.leg_id}}#fav{{r.id}}">{% if r.highlights %}{{r.highlights}} Highlight{{'s' if r.highlights != 1}} bis 30 km · {% endif %}Aktivitäten in der Nähe →</a>
 {% if r.rv_line %}<div class="mut">{{r.rv_line}}</div>{% endif %}
 {% if r.facts %}<div class="chips small">{% for f in r.facts %}<span>{{f}}</span>{% endfor %}</div>{% endif %}
 {% if r.tags %}<div class="tags">{% for t, kind in r.tags %}<span class="{{kind}}">{{'⚠ ' if kind == 'warn'}}{{t}}</span>{% endfor %}</div>{% endif %}
