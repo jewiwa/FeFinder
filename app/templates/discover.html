@@ -17,6 +17,14 @@ main{max-width:1100px}
 .dlist{list-style:none;margin:0;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
 .dlist button{display:flex;align-items:center;gap:12px;text-align:left;background:var(--card);color:var(--fg);border-radius:14px;padding:10px 12px;font:500 15px/1.3 Inter,system-ui,sans-serif}
 .dlist .ppin{flex:none}.dlist small{display:block;color:var(--mut);font-weight:400;font-size:13px}
+.around details{background:var(--card);border-radius:16px;padding:12px 14px;margin:8px 0}
+.around summary{font-weight:600;color:var(--fg)}.around summary small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.around ul{list-style:none;margin:8px 0 0;padding:0}
+.around button{display:flex;gap:12px;align-items:flex-start;text-align:left;background:none;color:var(--fg);border-radius:12px;padding:9px 0;
+  border-top:1px solid var(--line);border-radius:0;font:500 15px/1.35 Inter,system-ui,sans-serif}
+.around .ppin{flex:none}.around small{display:block;color:var(--mut);font-weight:400;font-size:13px}
+.badge{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;background:var(--infobg);color:var(--info)}
+.badge.s3{background:var(--okbg);color:var(--ok)}
 .psheet{position:fixed;left:0;right:0;bottom:0;z-index:30;max-width:560px;margin:0 auto;max-height:72svh;overflow-y:auto;overscroll-behavior:contain;
   background:var(--card);border-radius:24px 24px 0 0;box-shadow:0 -8px 40px #0005;padding:18px 18px 0}
 .psheet[hidden]{display:none}.psheet h2{margin:0 52px 2px 0;font-size:22px;overflow-wrap:anywhere}
@@ -36,12 +44,20 @@ main{max-width:1100px}
 <p>Die App sucht rund um „{{cur.location}}“ nach Natur, Badestellen, Wanderwegen, Tierparks, Museen und sehenswerten Orten. Das dauert einige Minuten.</p>
 {% else %}
 <div class="dtools" role="group" aria-label="Filter">
+{% if around %}<button class="fchip" type="button" data-f="high" aria-pressed="true" style="--c:#1E6B42"><i></i>Nur Highlights</button>{% endif %}
 <button class="fchip" type="button" data-f="wish" aria-pressed="false" style="--c:#FFC93C"><i></i>Nur Wunschorte</button>
 {% for k, (label, color) in cats.items() %}<button class="fchip" type="button" data-cat="{{k}}" aria-pressed="true" style="--c:{{color}}"><i></i>{{label}}</button>{% endfor %}
 <button class="fchip" type="button" data-f="liked" aria-pressed="true" style="--c:#1F5F8B"><i></i>Favoriten-Häuser</button>
 <button class="fchip" type="button" data-f="homes" aria-pressed="false" style="--c:#1F5F8B"><i></i>Alle Häuser</button></div>
 <div class="dwrap"><div id="dmap"></div></div>
 <p class="mut">Die wichtigsten Orte im Ausschnitt haben ein Symbol, weitere sind kleine Punkte. Hineinzoomen zeigt mehr.</p>
+<section class="around"><h3>Rund um eure Favoriten</h3>
+{% if not around %}<p class="mut">Sobald ihr Häuser mit „Gefällt“ merkt, stehen hier die lohnendsten Orte in ihrer Nähe.</p>{% endif %}
+<div id="around"></div>
+{% if around and unrated and ai_on and not scan.running %}<form method="post" action="/places/rank"><input type="hidden" name="leg" value="{{cur.id}}">
+<button style="background:var(--ac)">{{unrated}} Orte von der KI bewerten lassen</button></form>
+{% elif around and not ai_on %}<p class="mut">Mit <a href="/settings">KI-Auswertung</a> werden die Orte nach eurem Profil bewertet.</p>{% endif %}
+{% if around %}<p class="mut">Entfernungen sind Luftlinie, bis 30 km „in der Nähe“, bis 60 km Tagesausflug. KI-Sätze können Fehler enthalten.</p>{% endif %}</section>
 <h3 id="dcount"></h3><ul class="dlist" id="dlist"></ul><div>
 {% endif %}
 {% if not scan.running %}<form method="post" action="/places/scan" style="margin:18px 0"><input type="hidden" name="leg" value="{{cur.id}}">
@@ -51,17 +67,18 @@ main{max-width:1100px}
 {% endif %}{% endblock %}
 {% block js %}{% if region and places %}<script>
 (()=>{
-const DATA={{dict(places=places,homes=homes,bbox=region.bbox)|tojson}},CATS={{cats|tojson}};
+const DATA={{dict(places=places,homes=homes,bbox=region.bbox,around=around)|tojson}},CATS={{cats|tojson}};
 if(!window.L)return;
 const P={natur:'M12 3 6 12h3l-4 6h14l-4-6h3zM12 18v3',baden:'M3 11c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 17c2-2 4-2 6 0s4 2 6 0 4-2 6 0',
-  wandern:'m3 19 6-11 4 7 2-3 6 7zM16 5h.01',familie:'M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4',sehen:'M4 9l8-5 8 5zM6 9v9M12 9v9M18 9v9M4 20h16',
+  wandern:'m3 19 6-11 4 7 2-3 6 7zM16 5h.01',kajak:'M2 15c3 4 17 4 20 0-3-2-17-2-20 0zM5 4l14 15M4 6l3-3M17 21l3-3',familie:'M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4',sehen:'M4 9l8-5 8 5zM6 9v9M12 9v9M18 9v9M4 20h16',
   stadt:'M4 21V9l5-3v15M9 21V11h11v10M13 15h.01M17 15h.01M3 21h18',essen:'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 1-4 5-4 9h4',haus:'M4 12l8-8 8 8M6 10v10h12V10'};
 const svg=(k,s=17)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[k]}"/></svg>`;
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const safe=u=>/^https?:\/\//.test(u||'')?esc(u):'';
 const pin=p=>`<div class="ppin${p.wish?' wish':''}" style="--c:${CATS[p.cat][1]}">${svg(p.cat)}</div>`;
 // Filter ueberleben Seitenwechsel
-let st={off:[],wish:false,liked:true,homes:false};
+let st={off:[],wish:false,liked:true,homes:false,high:true};
+const HIGH=new Set(DATA.around.flatMap(h=>h.places.map(p=>p.id)));
 try{st={...st,...JSON.parse(localStorage.getItem('entdecken')||'{}')}}catch(e){}
 const [s,w,n,e]=DATA.bbox,map=L.map('dmap',{zoomControl:false}).fitBounds([[s,w],[n,e]]);
 L.control.zoom({position:'topright'}).addTo(map);
@@ -72,7 +89,7 @@ const list=document.getElementById('dlist'),count=document.getElementById('dcoun
 const MAX_PINS=60,GAP=34;
 function draw(){
   const b=map.getBounds();
-  const vis=DATA.places.filter(p=>!p.gone&&(st.wish?p.wish:!st.off.includes(p.cat))&&b.contains([p.lat,p.lon]))
+  const vis=DATA.places.filter(p=>!p.gone&&(st.wish?p.wish:!st.off.includes(p.cat)&&(!st.high||!HIGH.size||p.wish||HIGH.has(p.id)))&&b.contains([p.lat,p.lon]))
     .sort((x,y)=>y.wish-x.wish||y.score-x.score);
   layer.clearLayers();
   const used=[];
@@ -98,12 +115,31 @@ function draw(){
     bt.innerHTML=`${pin(p)}<span>${esc(p.name)}<small>${esc(p.kind||CATS[p.cat][0])}${p.wish?' · Wunschort':''}</small></span>`;
     bt.onclick=()=>open(p);li.append(bt);list.append(li)});
 }
+// Liste je Favorit
+function around(){
+  const box=document.getElementById('around');
+  const openIds=new Set([...box.querySelectorAll('details[open]')].map(d=>d.id)),first=!box.children.length;
+  box.innerHTML='';
+  DATA.around.forEach((h,i)=>{
+    const rows=h.places.filter(x=>{const p=DATA.places.find(q=>q.id===x.id);return !p||!p.gone});
+    const n={};rows.filter(x=>!x.far).forEach(x=>n[x.cat]=(n[x.cat]||0)+1);
+    const d=document.createElement('details');d.id='fav'+h.id;
+    d.open=first?(location.hash?location.hash==='#fav'+h.id:i===0):openIds.has(d.id);
+    d.innerHTML=`<summary>${esc(h.title)}<small>${Object.entries(n).map(([c,k])=>`${k}× ${esc(CATS[c][0])}`).join(' · ')||'Noch nichts bis 30 km'}</small></summary><ul></ul>`;
+    rows.forEach(x=>{const p=DATA.places.find(q=>q.id===x.id)||{id:x.id,wish:x.wish,cat:x.cat,lat:x.lat,lon:x.lon,name:x.name};
+      const li=document.createElement('li'),bt=document.createElement('button');bt.type='button';
+      bt.innerHTML=`${pin(p)}<span>${esc(x.name)}${p.wish?'<span class="badge s3">Wunschort</span>':x.label?`<span class="badge s${x.stufe}">${esc(x.label)}</span>`:''}`+
+        `<small>${x.km} km · ${esc(x.kind||CATS[x.cat][0])}${x.far?' · Tagesausflug':''}</small>${x.satz?`<small>${esc(x.satz)}</small>`:''}</span>`;
+      bt.onclick=()=>{map.setView([x.lat,x.lon],Math.max(map.getZoom(),10));open(p)};li.append(bt);d.querySelector('ul').append(li)});
+    box.append(d)});
+  if(first&&location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();
+}
 let cur=null,back=null;
 const close=()=>{sheet.hidden=true;cur=null;back&&back.isConnected&&back.focus();back=null};
 async function open(p){
   back=document.activeElement;cur=p;
   let d;
-  try{const r=await fetch('/place/'+p.id);if(!r.ok)throw 0;d=await r.json()}
+  try{const r=await fetch('/ort/'+p.id);if(!r.ok)throw 0;d=await r.json()}
   catch(e){if(cur===p){sheet.innerHTML='<button class="x" type="button" aria-label="Schließen">✕</button><h2 id="ptitle">Ort konnte nicht geladen werden</h2><p>Bitte später noch einmal antippen.</p>';
     sheet.hidden=false;sheet.querySelector('.x').onclick=close}return}
   if(cur!==p)return;   // inzwischen einen anderen Ort angetippt
@@ -114,6 +150,7 @@ async function open(p){
   sheet.innerHTML=`<button class="x" type="button" aria-label="Schließen">✕</button><h2 id="ptitle">${esc(d.name)}</h2>
     <div class="mut">${esc(d.kind||d.cat_name)}</div>
     ${safe(d.image)?`<img src="${safe(d.image)}" alt="${esc(d.name)}">${file?`<a class="small credit" target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${esc(file[1])}">Bild: Wikimedia Commons</a>`:''}`:''}
+    ${d.rating?`<p class="aibox"><b>${({3:'Lohnt sich',2:'Ganz nett',1:'Eher nicht'})[d.rating.stufe]}</b><br>${esc(d.rating.satz)}</p>`:''}
     ${d.facts.length?`<div class="chips">${d.facts.map(f=>`<span>${esc(f)}</span>`).join('')}</div>`:''}
     ${first?text(first):'<p class="mut">Zu diesem Ort gibt es noch keine Beschreibung.</p>'}
     ${rest.length?`<details><summary>Weitere Texte (${rest.length})</summary>${rest.map(text).join('')}</details>`:''}
@@ -125,15 +162,15 @@ async function open(p){
   sheet.querySelector('.x').onclick=close;sheet.querySelector('.x').focus({preventScroll:true});
   sheet.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{
     const v=b.dataset.s;b.disabled=true;
-    try{const r=await fetch('/place/'+p.id,{method:'POST',body:new URLSearchParams({status:v})});if(!r.ok)throw 0}
+    try{const r=await fetch('/ort/'+p.id,{method:'POST',body:new URLSearchParams({status:v})});if(!r.ok)throw 0}
     catch(e){b.disabled=false;b.textContent='Nicht gespeichert, nochmal?';return}
-    p.wish=v==='wish';p.gone=v==='rejected';close();draw()});
+    p.wish=v==='wish';p.gone=v==='rejected';if(p.wish)HIGH.add(p.id);close();draw();around()});
 }
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!sheet.hidden)close()});
 document.querySelectorAll('.fchip').forEach(b=>{
   const c=b.dataset.cat,f=b.dataset.f,show=()=>b.setAttribute('aria-pressed',c?!st.off.includes(c):!!st[f]);
   show();b.onclick=()=>{if(c)st.off=st.off.includes(c)?st.off.filter(x=>x!==c):[...st.off,c];else st[f]=!st[f];
     try{localStorage.setItem('entdecken',JSON.stringify(st))}catch(e){}show();draw()}});
-map.on('moveend',draw);draw();
+map.on('moveend',draw);draw();around();
 })();
 </script>{% endif %}{% endblock %}

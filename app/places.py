@@ -12,6 +12,7 @@ from .place_sources import SOURCES, CATEGORIES, in_bbox, locate, simple
 
 log = logging.getLogger("places")
 REFRESH_DAYS = 30
+VERSIONS = {"OpenStreetMap": 2, "Wanderwege": 2}   # erhoehen, wenn eine Quelle mehr abfragt → sofort neu laden
 
 def km(lat1, lon1, lat2, lon2):
     return math.hypot((lat1 - lat2) * 110.6, (lon1 - lon2) * 111.3 * math.cos(math.radians((lat1 + lat2) / 2)))
@@ -96,8 +97,8 @@ class Store:
                   (p["id"], it["source"], it["external_id"], it.get("url"), it.get("text"), it.get("lang") if it.get("text") else None))
         return new
 
-BONUS = {"baden": 15, "familie": 15, "wandern": 10, "natur": 8}   # Vorgabe: Natur, Baden, Wandern, Familie vor Museen/Essen
-KIND_BONUS = {"Nationalpark": 25, "Welterbe": 20, "Wasserfall": 18, "Zoo / Tierpark": 10, "Freizeitpark": 10, "Aussichtspunkt": 6,
+BONUS = {"familie": 15, "wandern": 15, "kajak": 12, "baden": 12, "natur": 10, "sehen": 5}
+KIND_BONUS = {"Nationalpark": 25, "Welterbe": 20, "Wasserfall": 18, "Zoo / Tierpark": 15, "Freizeitpark": 25, "Kletterpark": 10, "Museum": 5, "Slipanlage": -8, "Aussichtspunkt": 6,
               "Kirche": -12, "See": -5}
 
 def score(p, sources):
@@ -119,11 +120,11 @@ def rescore(c):
         p = Store._unpack(r)
         c.execute("UPDATE places SET score=? WHERE id=?", (score(p, src[p["id"]]), p["id"]))
 
-def _due(key, loc, force):
+def _due(key, loc, force, version):
     if force:
         return True
     last = json.loads(db.get_settings(key).get(key) or "null")
-    return not last or last["loc"] != loc or last["at"] < (datetime.now(timezone.utc) - timedelta(days=REFRESH_DAYS)).isoformat()
+    return not last or last["loc"] != loc or last.get("v", 1) != version or last["at"] < (datetime.now(timezone.utc) - timedelta(days=REFRESH_DAYS)).isoformat()
 
 def _log(name, leg_id, found, new, err):
     with db.conn() as c:
@@ -133,6 +134,8 @@ def run(status, force=False):
     """Alle faelligen Quellen fuer alle aktiven Etappen. Jede Quelle fuer sich: Ein Ausfall stoppt die anderen nicht."""
     with db.conn() as c:
         legs = [dict(r) for r in c.execute("SELECT * FROM legs WHERE active=1")]
+    with db.conn() as c:
+        rescore(c)   # geaenderte Gewichtung auch ohne neue Daten uebernehmen
     changed = False
     for leg in legs:
         try:
@@ -144,7 +147,7 @@ def run(status, force=False):
             continue
         for name, fn in SOURCES:
             key = f"places.{leg['id']}.{name}"
-            if not _due(key, leg["location"], force):
+            if not _due(key, leg["location"], force, VERSIONS.get(name, 1)):
                 continue
             found = new = 0
             err = None
@@ -179,7 +182,7 @@ def run(status, force=False):
                             c.execute("UPDATE places SET data=? WHERE id=?", (json.dumps(p["data"], ensure_ascii=False), p["id"]))
             changed = changed or bool(found)
             if not err and not ctx["more"]:
-                db.set_settings({key: json.dumps(dict(loc=leg["location"], at=datetime.now(timezone.utc).isoformat()))})
+                db.set_settings({key: json.dumps(dict(loc=leg["location"], at=datetime.now(timezone.utc).isoformat(), v=VERSIONS.get(name, 1)))})
             _log(name, leg["id"], found, new, err)
     if changed:
         with db.conn() as c:
@@ -209,6 +212,7 @@ def detail(c, pid):
     texts = [x for x in src if x["text"] and x["source"] != "Wikidata"]
     texts.sort(key=lambda x: LANG_RANK.get(x["lang"], 3))
     d, facts = p["data"], []
+    rating = json.loads(p.get("ai") or "null")
     num = lambda v: f"{v:,.0f}".replace(",", ".") if v >= 10 else f"{v:.1f}".replace(".", ",")
     if d.get("length_km"):
         facts.append(f"{num(d['length_km'])} km lang")
@@ -223,5 +227,5 @@ def detail(c, pid):
     web = d.get("website") if str(d.get("website") or "").startswith(("http://", "https://")) else None
     return dict(id=p["id"], name=p["name"], cat=p["category"], cat_name=CATEGORIES[p["category"]][0], kind=p["kind"], lat=p["lat"],
                 lon=p["lon"], status=p["status"], image=p["image"], facts=facts, website=web,
-                texts=texts or [x for x in src if x["text"]],
+                texts=texts or [x for x in src if x["text"]], rating=rating,
                 sources=[dict(source=x["source"], url=x["url"]) for x in src])

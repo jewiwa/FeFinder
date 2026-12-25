@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from apscheduler.schedulers.background import BackgroundScheduler
 from datetime import date
-from . import db, runner, tags, availability, reviews, ai, places
+from . import db, runner, tags, availability, reviews, ai, places, nearby
 from .scrapers.stugknuten import StugknutenScraper
 
 HOURS = int(os.environ.get("SCAN_INTERVAL_HOURS", "84"))
@@ -268,27 +268,37 @@ def discover(request: Request, leg: int | None = None):
         if reg and reg["loc"] != cur["location"]:
             reg = None   # Ort der Etappe geaendert, Region noch nicht neu bestimmt
         found = places.pins(c, reg["bbox"]) if reg else []
+        around = nearby.for_leg(c, cur["id"]) if reg else []
+        unrated = len(nearby.todo(c)) if reg and ai.enabled() else 0
         homes = [dict(r) for r in c.execute(
             "SELECT id,title,source,url,image,price_total,currency,lat,lon,status FROM listings WHERE leg_id=? AND status!='rejected' "
             "AND dup_of IS NULL AND lat IS NOT NULL AND lon IS NOT NULL ORDER BY status='liked' DESC", (cur["id"],))] if cur else []
     homes = [dict(id=h["id"], title=h["title"], source=h["source"], url=h["url"], img=h["image"], price=price_text(h),
                   lat=h["lat"], lon=h["lon"], liked=h["status"] == "liked") for h in homes]
     return templates.TemplateResponse(request, "discover.html", dict(
-        legs=legs, cur=cur, region=reg, places=found, homes=homes, cats=places.CATEGORIES, scan=runner.status))
+        legs=legs, cur=cur, region=reg, places=found, homes=homes, cats=places.CATEGORIES,
+        around=around, unrated=unrated, ai_on=ai.enabled(), scan=runner.status))
 
-@app.get("/place/{pid}")
+@app.get("/ort/{pid}")
 def place(pid: int):
     with db.conn() as c:
         p = places.detail(c, pid)
     return p or JSONResponse(dict(error="unbekannt"), 404)
 
-@app.post("/place/{pid}")
+@app.post("/ort/{pid}")
 def rate_place(pid: int, status: str = Form(...)):
     if status not in ("new", "wish", "rejected"):
         return JSONResponse(dict(error="status"), 400)
     with db.conn() as c:
         ok = c.execute("UPDATE places SET status=? WHERE id=?", (status, pid)).rowcount
     return dict(ok=True) if ok else JSONResponse(dict(error="unbekannt"), 404)
+
+@app.post("/places/rank")
+def rank_places(leg: int | None = Form(None)):
+    if not runner.status["running"]:
+        runner.status.update(running=True, step="startet")
+        sched.add_job(runner.run_rank, id="rank", replace_existing=True, misfire_grace_time=None)
+    return RedirectResponse(f"/entdecken?leg={leg}" if leg else "/entdecken", 303)
 
 @app.post("/places/scan")
 def scan_places(leg: int | None = Form(None)):
@@ -347,7 +357,7 @@ def settings_page(request, **extra):
         n_ai = c.execute("SELECT COUNT(*) FROM listings WHERE ai IS NOT NULL").fetchone()[0]
     stored = db.get_settings("ai.")
     return templates.TemplateResponse(request, "settings.html", dict(
-        cfg=cfg, enabled=ai.enabled(cfg), n_ai=n_ai, key_stored=bool(cfg["api_key"]),
+        cfg=cfg, profile=nearby.profile(), enabled=ai.enabled(cfg), n_ai=n_ai, key_stored=bool(cfg["api_key"]),
         from_env={k: not stored.get("ai." + k) and bool(os.environ.get(e))
                   for k, e in (("base_url", "AI_BASE_URL"), ("api_key", "AI_API_KEY"), ("models", "AI_MODEL"))},
         **extra))
@@ -378,6 +388,12 @@ def save_settings(request: Request, base_url: str = Form(""), api_key: str = For
         except Exception as e:
             return settings_page(request, msg=f"Modelle konnten nicht geladen werden: {e}")
     return settings_page(request, msg="Gespeichert. Die KI-Auswertung läuft beim nächsten Suchlauf.")
+
+@app.post("/settings/profile")
+def save_profile(request: Request, profile: str = Form("")):
+    """Wer faehrt mit, was macht ihr gern – Grundlage der KI-Bewertung der Orte."""
+    db.set_settings({"profil.text": profile.strip()[:1000]})
+    return settings_page(request, msg="Profil gespeichert. Die Orte werden beim nächsten Suchlauf neu bewertet.")
 
 @app.post("/settings/reset-ai")
 def reset_ai(request: Request):

@@ -1,4 +1,9 @@
 {% extends "base.html" %}{% block c %}<h2>Einstellungen</h2>
+<h3>Euer Reiseprofil</h3>
+<form method="post" action="/settings/profile" class="settings">
+<label>Wer fährt mit, was macht ihr gern?<textarea name="profile" rows="4" maxlength="1000">{{profile}}</textarea>
+<span class="mut small">Danach bewertet die KI die Orte rund um eure Favoriten. Ein Alter der Kinder hilft. Der Text geht an den KI-Anbieter.</span></label>
+<button class="y" style="padding:10px">Profil speichern</button></form>
 <h3>KI-Auswertung</h3>
 <p class="mut">Optional. Schreibt pro Haus eine Kurzfassung, fasst die Bewertungen auf Deutsch zusammen (gut/schlecht)
 und ergänzt Tags wie Waschmaschine, Endreinigung oder Bettwäsche. Jeder OpenAI-kompatible Endpunkt geht
