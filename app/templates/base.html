@@ -154,7 +154,12 @@ details{margin:12px 0}summary{cursor:pointer;color:var(--ac)}
 .mapbox.full{position:fixed;inset:0;height:auto;margin:0;border-radius:0;z-index:20;cursor:auto}
 .mapbox.full .close{display:block}.mapbox.full .hint{display:none}
 /* Favoriten: Karte pro Etappe, Pin-Nummer = Platz in der Rangliste */
-.leggroup{margin-bottom:28px}.leggroup h3{margin:18px 0 8px}
+.leggroup{margin:0 0 28px}.leggroup h3{margin:0;flex:1;min-width:0}.leggroup h3 .mut{display:block;margin-top:2px}
+.leggroup>summary{display:flex;align-items:center;gap:10px;margin:18px 0 8px;padding:6px 0;list-style:none;color:inherit;user-select:none;-webkit-user-select:none}
+.leggroup>summary::-webkit-details-marker{display:none}
+.leggroup>summary::after{content:"";flex:none;width:9px;height:9px;margin-right:6px;border:solid var(--ac);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);transition:transform .15s}
+.leggroup:not([open])>summary::after{transform:rotate(-45deg)}
+.leggroup:not([open]){margin-bottom:8px}.leggroup:not([open])>summary{border-bottom:1px solid #8884}
 .favmap{height:280px}.favmap .map{position:absolute;inset:0}
 .pin{width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#1F5F8B;border:2px solid #fff;
   box-shadow:0 1px 4px #0006;display:flex;align-items:center;justify-content:center}
@@ -290,6 +295,9 @@ document.querySelectorAll('.favmap').forEach(box=>{
   });
   const fit=()=>pins.length>1?map.fitBounds(bounds,{padding:[30,30],maxZoom:12}):map.setView(bounds.getCenter(),10);
   fit();
+  // Eingeklappte Etappe: die Karte hat dort keine Groesse → beim Aufklappen neu einpassen
+  const group=box.closest('.leggroup');
+  group&&group.addEventListener('toggle',()=>{if(group.open){map.invalidateSize();fit()}});
   const zc=L.control.zoom({position:'bottomright'}),isOpen=()=>box.classList.contains('full');
   const toggle=open=>{box.classList.toggle('full',open);document.body.style.overflow=open?'hidden':'';
     handlers.forEach(h=>map[h][open?'enable':'disable']());open?zc.addTo(map):zc.remove();
