@@ -114,6 +114,7 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   unten, grau, Titel rot durchgestrichen, Stempel "Vergeben"; Preistabelle zeigt vergebene Portale rot.
   >= 75 % der bekannten Nachbarwochen (mind. 4) belegt → Tag "Fast ausgebucht". Live getestet Dez 2026.
 - Favoriten (`/liked`, `main.fav_groups`, gleiches Farbschema, Aufbau unveraendert): gruppiert nach Etappe, je Etappe eine Leaflet-Karte (`.favmap`).
+  Jede Etappe laesst sich ueber ihre Ueberschrift ein-/ausklappen (`details.leggroup`, Stand je Geraet in localStorage `favClosed`).
   Nummern gibt es nur fuer den Platz in der Rangliste (Pins und Schild am Favoriten): 1–3 gross in Gold/Silber/Bronze, weitere blau,
   ohne Platz kleiner Punkt, vergeben grau. Pin antippen = Popup (Bild, Preis, "Zum Favoriten"), Schild am Favoriten = Pin zeigen. Karte antippen = Vollbild.
   Rangliste je Etappe: Spalte `place` (lueckenlos ab 1 je Etappe, NULL = ohne Platz), `POST /place/{id}` mit `value` (1–100, zu gross =

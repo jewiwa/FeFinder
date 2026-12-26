@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% macro ic(d) %}<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{d}}"/></svg>{% endmacro %}
 {% block c %}<h2>Favoriten</h2>
-{% for g in groups %}<section class="leggroup">
-<h3>{{g.leg.name}} <span class="mut">· {{g.leg.checkin}} – {{g.leg.checkout}} · {{g.favs|length}} Favorit{{'en' if g.favs|length != 1}}</span></h3>
+{% for g in groups %}<details class="leggroup" data-leg="{{g.leg.id}}" open>
+<summary><h3>{{g.leg.name}} <span class="mut">{{g.leg.checkin}} – {{g.leg.checkout}} · {{g.favs|length}} Favorit{{'en' if g.favs|length != 1}}</span></h3></summary>
 {% if g.pins %}<div class="mapbox favmap" id="fm{{g.leg.id}}" data-pins='{{g.pins|tojson|forceescape}}'>
   <div class="map"></div><span class="hint">Antippen = Vollbild</span><button class="close" type="button" aria-label="Schließen">✕</button></div>
 {% if g.pins|length < g.favs|length %}<div class="mut">{{g.favs|length - g.pins|length}} ohne Standort, nicht auf der Karte.</div>{% endif %}{% endif %}
@@ -52,5 +52,17 @@
 {% if r.avail and r.taken is none %}<span class="mut"> · Verfügbarkeit geprüft {{r.avail.checked}} UTC{% if r.avail.known %}, {{r.avail.booked}} von {{r.avail.known}} Nachbarwochen belegt{% endif %}</span>{% endif %}
 </form>
 </div></div>{% else %}<p class="mut">Noch keine Favoriten für diese Etappe.</p>{% endfor %}
-</section>{% else %}<p>Noch keine Etappen.</p>{% endfor %}
+</details>{% else %}<p>Noch keine Etappen.</p>{% endfor %}
+<script>
+// Etappen ein-/ausklappen: der Browser merkt sich die eingeklappten. Ein Link auf einen Favoriten (#l123) klappt seine Etappe auf.
+(()=>{
+  const groups=[...document.querySelectorAll('.leggroup')];
+  let closed=[];try{closed=JSON.parse(localStorage.getItem('favClosed'))||[]}catch(e){}
+  groups.forEach(d=>{d.open=!closed.includes(d.dataset.leg);
+    d.addEventListener('toggle',()=>{try{localStorage.setItem('favClosed',JSON.stringify(groups.filter(g=>!g.open).map(g=>g.dataset.leg)))}catch(e){}})});
+  const reveal=()=>{const el=location.hash&&document.getElementById(location.hash.slice(1)),d=el&&el.closest('.leggroup');
+    if(d&&!d.open){d.open=true;requestAnimationFrame(()=>el.scrollIntoView())}};
+  reveal();window.addEventListener('hashchange',reveal);
+})();
+</script>
 {% endblock %}
