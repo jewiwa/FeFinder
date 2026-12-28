@@ -6,10 +6,12 @@ zu BATCH Orten je Anfrage, und nur neu, wenn sich Profil oder Ortsdaten aendern.
 import hashlib, json, logging, re, time
 import httpx
 from . import ai, db
-from .places import km, Store
+from .places import km, Store, CATEGORIES
+from .place_sources import in_bbox
 
 log = logging.getLogger("nearby")
 NEAR_KM, DAY_KM = 30, 60
+WISH_KM = 100        # Wunschorte ausserhalb der Region noch auf der Favoriten-Karte
 PER_CAT = 8          # Kandidaten je Haus und Kategorie
 SHOW, SHOW_PER_CAT = 12, 3
 BATCH, MAX_PER_RUN = 15, 300
@@ -85,6 +87,27 @@ def highlights(c):
             return 0
         return sum(1 for p in good if abs(p["lat"] - lat) < 0.3 and km(lat, lon, p["lat"], p["lon"]) <= NEAR_KM)
     return count
+
+def wishes(c, leg, pins):
+    """Wunschorte fuer die Etappen-Karte der Favoriten: alle in der Region der Etappe oder bis WISH_KM um einen
+    Favoriten. Ergaenzt in beiden Richtungen die Luftlinie: am Ort zu den Favoriten, am Haus zu den Wunschorten."""
+    if not pins:
+        return []
+    reg = json.loads(leg.get("region") or "null")
+    bbox = reg["bbox"] if reg and reg.get("loc") == leg["location"] else None
+    out = []
+    for p in c.execute("SELECT id,name,category,lat,lon FROM places WHERE status='wish' ORDER BY name").fetchall():
+        dist = sorted(((km(h["lat"], h["lon"], p["lat"], p["lon"]), h) for h in pins), key=lambda x: x[0])
+        if dist[0][0] > WISH_KM and not (bbox and in_bbox(p["lat"], p["lon"], bbox)):
+            continue
+        cat_name, color = CATEGORIES[p["category"]]
+        out.append(dict(id=p["id"], name=p["name"], lat=p["lat"], lon=p["lon"], cat=cat_name, color=color,
+                        homes=[dict(km=round(d), title=h["title"], n=h["n"]) for d, h in dist[:5]]))
+        for d, h in dist:
+            h.setdefault("wishes", []).append(dict(km=round(d), name=p["name"]))
+    for h in pins:
+        h.get("wishes", []).sort(key=lambda w: w["km"])
+    return out
 
 def for_leg(c, leg_id):
     found = _places(c)

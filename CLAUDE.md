@@ -1,6 +1,6 @@
 # Ferienhaus-Finder
 
-Self-hosted App, die alle 3–4 Tage Ferienhaus-Portale nach Unterkuenften pro Reise-Etappe
+Self-hosted App, die alle 2 Tage Ferienhaus-Portale nach Unterkuenften pro Reise-Etappe
 durchsucht und sie in einer Swipe-Oberflaeche (Tinder-Stil) zeigt. Abgelehnte Haeuser
 werden nie wieder angezeigt. Laeuft als Docker-Container auf Unraid im Heimnetz (Port 8080).
 Sprache der Oberflaeche und Kommunikation: Deutsch.
@@ -102,8 +102,9 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   (ab 28 % Breite, max. 120 px), Stempel GEFAELLT/NEIN auf dem Foto, Wegfliegen; `touch-action: pan-y`, Richtung nach
   10 px festgelegt. Karte (Leaflet), Links, Knoepfe und Vollbild-Galerie wischen nicht. Runde Knoepfe kleben unten
   (`.acts`: Nein, Beim Anbieter, Gefaellt), Pfeiltasten und Knoepfe nutzen dieselbe Animation (`swipeOut`).
-- Verfuegbarkeit der Favoriten: `app/availability.py` laeuft bei jedem Lauf zuletzt, fuer gemerkte Haeuser
-  und ihre Duplikate (max. 60 pro Lauf). `Scraper.availability(row, windows, guests)` → je Zeitraum
+- Verfuegbarkeit der Favoriten: `app/availability.py` laeuft bei jedem Suchlauf zuletzt und zusaetzlich alle
+  `AVAIL_INTERVAL_HOURS` (24; stuendlich `runner.run_availability_if_due`), fuer gemerkte Haeuser
+  und ihre Duplikate (max. 60 pro Lauf, am laengsten ungeprueft zuerst). `Scraper.availability(row, windows, guests)` → je Zeitraum
   True/False/None; Zeitraeume = Etappe + 8 Nachbarwochen (±1–4 Wochen, gleicher Wochentag).
   Airbnb: Kartensuche mit Daten in ±0,01° um das Haus (Detailseite zeigt ohne JS keine Verfuegbarkeit;
   die interne Kalender-API wird bewusst nicht genutzt). Holidu: Detailseite mit Daten → `apartment.isAvailable`.
@@ -114,6 +115,8 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   unten, grau, Titel rot durchgestrichen, Stempel "Vergeben"; Preistabelle zeigt vergebene Portale rot.
   >= 75 % der bekannten Nachbarwochen (mind. 4) belegt → Tag "Fast ausgebucht". Live getestet Dez 2026.
 - Favoriten (`/liked`, `main.fav_groups`, gleiches Farbschema, Aufbau unveraendert): gruppiert nach Etappe, je Etappe eine Leaflet-Karte (`.favmap`).
+  Die Etappen-Karte zeigt auch die Wunschorte (`nearby.wishes`: Region der Etappe oder <= 100 km um einen Favoriten),
+  Popups nennen die Luftlinie Haus ↔ Wunschort.
   Jede Etappe laesst sich ueber ihre Ueberschrift ein-/ausklappen (`details.leggroup`, Stand je Geraet in localStorage `favClosed`).
   Nummern gibt es nur fuer den Platz in der Rangliste (Pins und Schild am Favoriten): 1–3 gross in Gold/Silber/Bronze, weitere blau,
   ohne Platz kleiner Punkt, vergeben grau. Pin antippen = Popup (Bild, Preis, "Zum Favoriten"), Schild am Favoriten = Pin zeigen. Karte antippen = Vollbild.
@@ -126,8 +129,9 @@ Sprache der Oberflaeche und Kommunikation: Deutsch.
   antippen = Vollbild, mit Maus Pfeile. Roter Knopf "Löschen" (`.delform`) unter den Eckdaten, mit Rueckfrage → `rejected`;
   danach bleibt die Seite an derselben Stelle.
 - `diagnose.py` – Standalone-Skript (nur stdlib), speichert Roh-Antworten der Portale
-- Scheduler: APScheduler im Prozess, Intervall `SCAN_INTERVAL_HOURS` (Standard 84),
-  gerechnet ab dem letzten Lauf in `runs` (uebersteht Neustarts); manuell ueber "Jetzt suchen"
+- Scheduler: APScheduler im Prozess, Intervall `SCAN_INTERVAL_HOURS` (Standard 48),
+  gerechnet ab dem letzten Suchlauf in `runs` (uebersteht Neustarts); manuell ueber "Jetzt suchen".
+  Geplante Laeufe warten auf die Sperre (`runner._locked(wait=True)`), manuelle entfallen, wenn schon einer laeuft.
 
 ## Wichtige Regel
 `db.upsert_listing` aendert bei bekannten Listings nie `status` – so bleiben abgelehnte

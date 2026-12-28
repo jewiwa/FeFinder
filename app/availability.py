@@ -1,4 +1,4 @@
-"""Verfuegbarkeit der Favoriten bei jedem Lauf neu pruefen.
+"""Verfuegbarkeit der Favoriten bei jedem Suchlauf und zusaetzlich alle 24 h neu pruefen.
 
 Fuer jedes gemerkte Haus (und seine Duplikate bei anderen Portalen) fragt das jeweilige Portal:
 - Ist der Etappenzeitraum noch buchbar? Nein → "vergeben" (Favoriten-Seite: ausgegraut, rot durchgestrichen).
@@ -42,7 +42,7 @@ def run(status=None):
         rows = [dict(r) for r in c.execute(
             "SELECT l.*, g.checkin, g.checkout, g.guests FROM listings l JOIN legs g ON g.id=l.leg_id "
             "WHERE l.status='liked' OR l.dup_of IN (SELECT id FROM listings WHERE status='liked') "
-            "ORDER BY l.avail IS NOT NULL, l.id LIMIT ?", (MAX_PER_RUN,))]
+            "ORDER BY json_extract(l.avail, '$.checked'), l.id LIMIT ?", (MAX_PER_RUN,))]
     checked = taken = 0
     err = None
     for i, r in enumerate(rows, 1):

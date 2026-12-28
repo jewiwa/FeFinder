@@ -160,7 +160,7 @@ details{margin:12px 0}summary{cursor:pointer;color:var(--ac)}
 .leggroup>summary::after{content:"";flex:none;width:9px;height:9px;margin-right:6px;border:solid var(--ac);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);transition:transform .15s}
 .leggroup:not([open])>summary::after{transform:rotate(-45deg)}
 .leggroup:not([open]){margin-bottom:8px}.leggroup:not([open])>summary{border-bottom:1px solid #8884}
-.favmap{height:280px}.favmap .map{position:absolute;inset:0}
+.favmap{height:340px}.favmap .pop img{height:70px}.favmap .map{position:absolute;inset:0}
 .pin{width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#1F5F8B;border:2px solid #fff;
   box-shadow:0 1px 4px #0006;display:flex;align-items:center;justify-content:center}
 .pin b{transform:rotate(45deg);color:#fff;font:700 13px Inter,system-ui,sans-serif}.pin.gone{background:#999}
@@ -173,6 +173,9 @@ details{margin:12px 0}summary{cursor:pointer;color:var(--ac)}
 .pin.dot{width:18px;height:18px}
 .pinno svg{display:block;margin:6px 0}
 .pinno.m1{background:#F2C94C;color:#3A2A00}.pinno.m2{background:#CBD3D8;color:#1F2A30}.pinno.m3{background:#DDA77B;color:#3B1F08}
+.wpin{width:30px;height:30px;box-sizing:border-box;border-radius:50%;border:3px solid #FFC93C;box-shadow:0 1px 4px #0007;color:#fff;font:700 14px/24px Inter,system-ui,sans-serif;text-align:center}
+.wpin.key{display:inline-block;width:20px;height:20px;font-size:10px;line-height:14px;background:#2E7D4F;vertical-align:-4px}
+.dists{margin-top:6px}.dists span{display:flex;justify-content:space-between;gap:10px}.dists em{font-style:normal;font-weight:700;white-space:nowrap}
 .fav{scroll-margin-top:10px}
 .ranking{background:var(--card);border-radius:20px;padding:14px 16px;margin:12px 0;box-shadow:0 4px 18px #14201B14}
 .ranking h4{margin:0 0 6px;font:700 17px var(--head)}.ranking ol{list-style:none;margin:0;padding:0}
@@ -284,16 +287,27 @@ document.querySelectorAll('.favmap').forEach(box=>{
     attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
   const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   const markers={},bounds=L.latLngBounds([]);
+  const wishes=JSON.parse(box.dataset.wishes||'[]');
+  L.control.scale({imperial:false,position:'topright'}).addTo(map);
   pins.forEach(p=>{
     const w=!p.n?18:p.n<=3?38:28;
     const icon=L.divIcon({className:'',html:`<div class="pin${p.taken?' gone':''}${p.n?' m'+p.n:' dot'}"><b>${p.n||''}</b></div>`,iconSize:[w,w],iconAnchor:[w/2,w*1.1],popupAnchor:[0,-w]});
     const m=L.marker([p.lat,p.lon],{icon,zIndexOffset:p.taken?0:p.n?5000-p.n*30:1000}).addTo(map);
     m.bindPopup(`<div class="pop">${p.img?`<img src="${esc(p.img)}" alt="">`:''}<b>${p.n?`Platz ${p.n}: `:''}${esc(p.title)}</b><br>`+
       `<span>${esc(p.source)} · ${esc(p.price)}</span>${p.taken?'<br><b style="color:#c0392b">Vergeben</b>':''}`+
-      `${p.exact?'':'<br><small>Standort ungefähr</small>'}<a href="#l${p.id}" data-goto="${p.id}">Zum Favoriten ↓</a></div>`);
+      `${p.exact?'':'<br><small>Standort ungefähr</small>'}`+
+      `${p.wishes?`<div class="dists">${p.wishes.slice(0,6).map(x=>`<span>★ ${esc(x.name)}<em>${x.km} km</em></span>`).join('')}</div>`:''}`+
+      `<a href="#l${p.id}" data-goto="${p.id}">Zum Favoriten ↓</a></div>`,{maxHeight:260});
     markers[p.id]=m;bounds.extend([p.lat,p.lon]);
   });
-  const fit=()=>pins.length>1?map.fitBounds(bounds,{padding:[30,30],maxZoom:12}):map.setView(bounds.getCenter(),10);
+  wishes.forEach(p=>{
+    const icon=L.divIcon({className:'',html:`<div class="wpin" style="background:${esc(p.color)}">★</div>`,iconSize:[30,30],iconAnchor:[15,15],popupAnchor:[0,-14]});
+    L.marker([p.lat,p.lon],{icon,title:p.name,alt:p.name,zIndexOffset:800}).addTo(map).bindPopup(
+      `<div class="pop"><b>${esc(p.name)}</b><br><span>${esc(p.cat)} · Wunschort</span><div class="dists">`+
+      `${p.homes.map(h=>`<span>${h.n?`Platz ${h.n}: `:''}${esc(h.title)}<em>${h.km} km</em></span>`).join('')}</div></div>`);
+    bounds.extend([p.lat,p.lon]);
+  });
+  const fit=()=>pins.length+wishes.length>1?map.fitBounds(bounds,{padding:[30,30],maxZoom:12}):map.setView(bounds.getCenter(),10);
   fit();
   // Eingeklappte Etappe: die Karte hat dort keine Groesse → beim Aufklappen neu einpassen
   const group=box.closest('.leggroup');
@@ -306,12 +320,13 @@ document.querySelectorAll('.favmap').forEach(box=>{
   box.querySelector('.close').addEventListener('click',e=>{e.stopPropagation();toggle(false);setTimeout(fit,80)});
   // Popups geben Klicks nicht nach aussen weiter → Link beim Oeffnen verdrahten
   map.on('popupopen',ev=>{const a=ev.popup.getElement().querySelector('[data-goto]');
+    if(!a)return;
     a.onclick=e=>{e.preventDefault();if(isOpen())toggle(false);map.closePopup();
       const card=document.getElementById('l'+a.dataset.goto);
       setTimeout(()=>card.scrollIntoView({behavior:'smooth',block:'start'}),isOpen()?0:80);
       card.classList.remove('flash');void card.offsetWidth;card.classList.add('flash')}});
   favmaps[box.id]={show:id=>{const m=markers[id];if(!m)return;box.scrollIntoView({behavior:'smooth',block:'center'});
-    map.setView(m.getLatLng(),Math.max(map.getZoom(),11));m.openPopup()},isOpen,close:()=>toggle(false)};
+    map.setView(m.getLatLng(),Math.max(map.getZoom(),11),{animate:false});m.openPopup()},isOpen,close:()=>toggle(false)};
 });
 document.querySelectorAll('.pinno').forEach(a=>a.addEventListener('click',e=>{const f=favmaps[a.dataset.map];
   if(f){e.preventDefault();f.show(+a.dataset.id)}}));

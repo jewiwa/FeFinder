@@ -10,7 +10,8 @@ from datetime import date
 from . import db, runner, tags, availability, reviews, ai, places, nearby, research, guides
 from .scrapers.stugknuten import StugknutenScraper
 
-HOURS = int(os.environ.get("SCAN_INTERVAL_HOURS", "84"))
+HOURS = int(os.environ.get("SCAN_INTERVAL_HOURS", "48"))
+AVAIL_HOURS = int(os.environ.get("AVAIL_INTERVAL_HOURS", "24"))
 templates = Jinja2Templates(directory=os.path.join(os.path.dirname(__file__), "templates"))
 sched = BackgroundScheduler()
 
@@ -66,7 +67,7 @@ def next_scan():
     """Naechster Lauf = letzter Lauf + Intervall. Steht in der DB und uebersteht so Neustarts und
     Updates. Noch nie gelaufen oder ueberfaellig: kurz nach dem Start."""
     with db.conn() as c:
-        last = c.execute("SELECT MAX(started) FROM runs WHERE source NOT LIKE 'Orte:%'").fetchone()[0]
+        last = c.execute("SELECT MAX(started) FROM runs WHERE source NOT LIKE 'Orte:%' AND source!='Verfügbarkeit'").fetchone()[0]
     soon = datetime.now(timezone.utc) + timedelta(seconds=10)
     if not last:
         return soon
@@ -75,8 +76,12 @@ def next_scan():
 @asynccontextmanager
 async def lifespan(app):
     db.init()
-    sched.add_job(runner.run_all, "interval", hours=HOURS, id="scan", replace_existing=True,
+    sched.add_job(runner.run_scheduled, "interval", hours=HOURS, id="scan", replace_existing=True,
                   next_run_time=next_scan(), misfire_grace_time=None)
+    # Stuendlich nachsehen, ob die Verfuegbarkeit faellig ist (uebersteht Neustarts, kein Doppellauf nach dem Suchlauf)
+    sched.add_job(runner.run_availability_if_due, "interval", hours=1, args=[AVAIL_HOURS], id="availability",
+                  replace_existing=True, next_run_time=datetime.now(timezone.utc) + timedelta(minutes=2),
+                  misfire_grace_time=None)
     sched.start()
     yield
     sched.shutdown(wait=False)
@@ -220,7 +225,10 @@ def liked(request: Request):
         for r in rows:
             r["highlights"] = count(r.get("lat"), r.get("lon"))
         legs = [dict(r) for r in c.execute("SELECT * FROM legs ORDER BY checkin")]
-    return templates.TemplateResponse(request, "liked.html", dict(groups=fav_groups(legs, rows)))
+        groups = fav_groups(legs, rows)
+        for g in groups:
+            g["wishes"] = nearby.wishes(c, g["leg"], g["pins"])
+    return templates.TemplateResponse(request, "liked.html", dict(groups=groups))
 
 @app.post("/place/{lid}")
 def set_place(lid: int, value: str = Form(""), move: str = Form("")):
@@ -372,7 +380,7 @@ def legs_page(request: Request):
         legs = [dict(r) for r in c.execute("SELECT * FROM legs ORDER BY checkin")]
         runs = [dict(r) for r in c.execute("SELECT * FROM runs ORDER BY id DESC LIMIT 25")]
     return templates.TemplateResponse(request, "legs.html", dict(
-        legs=legs, runs=runs, scan=runner.status, hours=HOURS, ai_cfg=ai.config(), next_run=sched.get_job("scan").next_run_time))
+        legs=legs, runs=runs, scan=runner.status, hours=HOURS, avail_hours=AVAIL_HOURS, ai_cfg=ai.config(), next_run=sched.get_job("scan").next_run_time))
 
 @app.post("/legs")
 def add_leg(name: str = Form(...), location: str = Form(...), checkin: str = Form(...), checkout: str = Form(...),
