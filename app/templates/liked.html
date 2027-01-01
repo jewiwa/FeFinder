@@ -3,9 +3,10 @@
 {% block c %}<h2>Favoriten</h2>
 {% for g in groups %}<details class="leggroup" data-leg="{{g.leg.id}}" open>
 <summary><h3>{{g.leg.name}} <span class="mut">{{g.leg.checkin}} – {{g.leg.checkout}} · {{g.favs|length}} Favorit{{'en' if g.favs|length != 1}}</span></h3></summary>
-{% if g.pins %}<div class="mapbox favmap" id="fm{{g.leg.id}}" data-pins='{{g.pins|tojson|forceescape}}'>
+{% if g.pins %}<div class="mapbox favmap" id="fm{{g.leg.id}}" data-pins='{{g.pins|tojson|forceescape}}' data-wishes='{{g.wishes|tojson|forceescape}}'>
   <div class="map"></div><span class="hint">Antippen = Vollbild</span><button class="close" type="button" aria-label="Schließen">✕</button></div>
-{% if g.pins|length < g.favs|length %}<div class="mut">{{g.favs|length - g.pins|length}} ohne Standort, nicht auf der Karte.</div>{% endif %}{% endif %}
+{% if g.pins|length < g.favs|length %}<div class="mut">{{g.favs|length - g.pins|length}} ohne Standort, nicht auf der Karte.</div>{% endif %}
+{% if g.wishes %}<div class="mut"><span class="wpin key">★</span> Wunschorte: antippen zeigt die Entfernung (Luftlinie).</div>{% endif %}{% endif %}
 {% set ranked = g.favs|selectattr('show_place')|list %}
 {% if ranked %}<div class="ranking"><h4>Unsere Rangliste</h4><ol>{% for r in ranked %}
 <li><a href="#l{{r.id}}"><b class="medal m{{r.show_place}}">{{r.show_place}}</b>{% if r.image %}<img src="{{r.image}}" alt="" loading="lazy">{% endif %}<span><strong>{{r.title}}</strong><small>{{r.source}} · {{r|price}}</small></span></a>

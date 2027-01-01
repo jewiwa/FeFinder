@@ -1,4 +1,5 @@
 import logging, threading
+from datetime import datetime, timedelta, timezone
 from . import db, dedupe, geo, availability, ai, places, nearby, research, guides
 from .scrapers import SCRAPERS
 from .scrapers.base import Scraper
@@ -10,6 +11,19 @@ status = {"running": False, "step": ""}   # fuer die Anzeige unter /legs
 
 def run_all():
     _locked(_run)
+
+def run_scheduled():
+    """Geplanter Suchlauf: wartet, falls gerade etwas anderes laeuft, statt bis zum naechsten Termin auszufallen."""
+    _locked(_run, wait=True)
+
+def run_availability_if_due(hours):
+    """Favoriten auf Verfuegbarkeit pruefen, wenn die letzte Pruefung (auch die im Suchlauf) `hours` her ist."""
+    def job():
+        with db.conn() as c:   # erst mit Sperre lesen: ein laufender Suchlauf prueft selbst
+            last = c.execute("SELECT MAX(started) FROM runs WHERE source='Verfügbarkeit'").fetchone()[0]
+        if not last or datetime.now(timezone.utc) - datetime.fromisoformat(last).replace(tzinfo=timezone.utc) >= timedelta(hours=hours):
+            _availability()
+    _locked(job, wait=True)
 
 def run_places():
     """Nur die Orte-Suche (Knopf auf /entdecken), auch wenn die Daten noch frisch sind."""
@@ -60,9 +74,9 @@ def _rank():
             c.execute("INSERT INTO runs(source,leg_id,found,new,error) VALUES(?,?,?,?,?)",
                       ("Orte: KI-Bewertung", None, tried, ok, err))
 
-def _locked(job):
-    """Ein Suchlauf zur Zeit: Laeuft schon einer (manuell oder geplant), passiert nichts."""
-    if not _lock.acquire(blocking=False):
+def _locked(job, wait=False):
+    """Ein Lauf zur Zeit: Laeuft schon einer, passiert nichts (wait=True: warten, bis er fertig ist)."""
+    if not _lock.acquire(blocking=wait):
         return
     status.update(running=True, step="")
     try:
